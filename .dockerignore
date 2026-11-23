@@ -1,0 +1,12 @@
+node_modules
+dist
+storage
+coverage
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+test
+deploy/.env
+deploy/sauvegardes
+deploy/android

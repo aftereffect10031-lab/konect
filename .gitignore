@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+storage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+deploy/android
+web/KONECT.apk

@@ -1,0 +1,44 @@
+# Environnement local : PostgreSQL seul (docker compose up -d db), ou PostgreSQL + API (docker compose up -d).
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: konect
+      POSTGRES_PASSWORD: konect
+      POSTGRES_DB: konect
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U konect -d konect']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build: .
+    command: ['node', 'dist/db/migrate.js']
+    environment:
+      DATABASE_URL: postgres://konect:konect@db:5432/konect
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://konect:konect@db:5432/konect
+      STORAGE_LOCAL_DIR: /app/storage
+    ports:
+      - '3000:3000'
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  storage:

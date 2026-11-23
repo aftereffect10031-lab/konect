@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Konect" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fond</item>
+        <item name="android:statusBarColor">@color/barre</item>
+        <item name="android:navigationBarColor">@color/barre</item>
+        <item name="android:colorPrimary">@color/vin</item>
+        <item name="android:colorAccent">@color/vin</item>
+    </style>
+    <color name="fond">#f6f2f1</color>
+    <color name="barre">#231619</color>
+    <color name="vin">#6b1a2c</color>
+</resources>

@@ -1,0 +1,7 @@
+# Caddy reçoit le trafic sur le nom de domaine, obtient seul le certificat https (Let's Encrypt)
+# et transmet tout à l'API : page d'accueil (/), application (/app/), console (/console) et API (/v1).
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api:3000
+	header Strict-Transport-Security "max-age=31536000"
+}

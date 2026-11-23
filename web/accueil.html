@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>KÓNÉCT · Achetez près de chez vous, au Bénin</title>
+  <meta name="description" content="KÓNÉCT relie les boutiques du Bénin, leurs clients et des livreurs vérifiés. Paiement bloqué jusqu’à la remise, code QR à la livraison, remboursement immédiat si le colis n’arrive pas.">
+  <meta name="theme-color" content="#3d0b17">
+  <meta property="og:title" content="KÓNÉCT · Achetez près de chez vous">
+  <meta property="og:description" content="Commandez dans les boutiques du Bénin, faites-vous livrer ou passez prendre. Vous payez une fois ; la boutique est payée quand vous avez le colis.">
+  <meta property="og:image" content="icons/icon-512.png">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="accueil.css">
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header class="bar">
+    <a class="logo" href="#" aria-label="KÓNÉCT, accueil"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M168 128v256M168 268l152-140M214 226l122 158" fill="none" stroke="currentColor" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/><circle cx="372" cy="140" r="26" fill="#e9b7c2"/></svg><span>KÓNÉCT</span></a>
+    <nav aria-label="Sections"><a href="#parcours">Comment ça marche</a><a href="#pour-qui">Pour qui</a><a href="#protection">Vos garanties</a><a href="#questions">Questions</a></nav>
+    <a class="btn small" href="index.html">Ouvrir l’application</a>
+  </header>
+
+  <main id="contenu">
+    <section class="hero">
+      <svg class="goo" viewBox="0 0 600 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <filter id="g"><feGaussianBlur in="SourceGraphic" stdDeviation="22" result="b"/><feColorMatrix in="b" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 26 -11"/></filter>
+          <linearGradient id="l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3c6d0"/><stop offset=".5" stop-color="#c2526d"/><stop offset="1" stop-color="#7d1f35"/></linearGradient>
+        </defs>
+        <g filter="url(#g)" fill="url(#l)"><circle class="b1" cx="420" cy="170" r="120"/><circle class="b2" cx="510" cy="300" r="80"/><circle class="b3" cx="330" cy="330" r="64"/><circle class="b4" cx="560" cy="110" r="44"/></g>
+      </svg>
+      <div class="hero-text">
+        <h1>Achetez près de chez vous. Faites-vous livrer, ou passez prendre.</h1>
+        <p class="lead">KÓNÉCT relie les boutiques du Bénin, leurs clients et des livreurs vérifiés. Vous payez une fois : l’argent reste bloqué, et la boutique n’est payée que lorsque vous avez votre colis en main.</p>
+        <div class="ctas"><a class="btn" href="index.html">Ouvrir l’application</a><a class="btn ghost" href="index.html#/bienvenue">Vendre ou livrer avec KÓNÉCT</a></div>
+        <p class="fine">Sur Android et iPhone, l’application s’installe depuis le navigateur, avec son icône sur l’écran d’accueil.</p>
+      </div>
+      <figure class="phone" aria-label="Écran de remise : le client montre son code QR au livreur">
+        <div class="screen">
+          <div class="ph-top"><span>Commande K1990</span><span class="tag">En livraison</span></div>
+          <div class="ph-eta"><b>6 min</b><span>Koffi arrive · moto AB 7731 RB</span></div>
+          <div class="ph-qr"><div id="qr" aria-hidden="true"></div><div class="ph-code">4 8 2 1</div></div>
+          <p class="ph-hint">À la réception seulement, montrez ce QR au livreur.</p>
+          <ol class="ph-steps"><li class="d">Envoyée à la boutique</li><li class="d">Préparée, argent bloqué</li><li class="d">En route avec Koffi</li><li>Remise par QR</li></ol>
+        </div>
+      </figure>
+    </section>
+
+    <section id="parcours" class="path" aria-labelledby="t-parcours">
+      <div class="wrap">
+        <h2 id="t-parcours">Le parcours de votre argent</h2>
+        <p class="sub">Chaque étape débloque la suivante. Personne n’est payé avant que vous ayez le colis.</p>
+        <div class="track" id="track"><ol>
+          <li class="on" data-step="0"><button type="button" aria-controls="step-text"><span class="n">1</span><span class="h">Vous commandez</span></button></li>
+          <li data-step="1"><button type="button" aria-controls="step-text"><span class="n">2</span><span class="h">L’argent est bloqué</span></button></li>
+          <li data-step="2"><button type="button" aria-controls="step-text"><span class="n">3</span><span class="h">Remise par QR</span></button></li>
+          <li data-step="3"><button type="button" aria-controls="step-text"><span class="n">4</span><span class="h">Chacun est payé</span></button></li>
+        </ol><span class="coin" aria-hidden="true">F</span></div>
+        <div class="step-text" id="step-text" aria-live="polite">
+          <p data-text="0">Choisissez dans les boutiques de votre ville, puis la livraison à votre adresse (prix selon la distance, affiché avant de payer) ou le retrait en boutique. Vous payez depuis votre portefeuille, rechargé par Mobile Money via FedaPay.</p>
+          <p data-text="1" hidden>La boutique voit la commande et la prépare. Votre argent ne lui est pas encore versé : il attend la remise. Si elle refuse, ou si vous annulez avant qu’elle accepte, vous êtes remboursé à l’instant.</p>
+          <p data-text="2" hidden>Le livreur (ou la boutique, pour un retrait) scanne le QR affiché dans votre application, ou saisit votre code à 4 chiffres. Ce geste vaut signature : montrez-le seulement quand le colis est entre vos mains.</p>
+          <p data-text="3" hidden>Au scan, la boutique reçoit le prix des articles et le livreur sa course, moins la commission KÓNÉCT. Vous recevez votre facture, normalisée e-MECeF si la boutique est enregistrée à la DGI.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="pour-qui" class="who" aria-labelledby="t-who">
+      <div class="wrap">
+        <h2 id="t-who">Une application, trois façons de l’utiliser</h2>
+        <p class="sub">À l’ouverture, vous dites qui vous êtes. Chacun ne voit que ce qui le concerne.</p>
+        <div class="roles">
+          <article><h3>Client</h3><p>Pour acheter dans les boutiques de votre quartier sans vous déplacer.</p>
+            <ul><li>Livraison suivie en direct sur la carte, ou retrait en boutique</li><li>Promotions du moment et boutiques notées par les clients</li><li>Colis pas arrivé ? Signalez-le : remboursé tout de suite, retirable sur votre Mobile Money</li><li>Facture à chaque commande, à partager ou imprimer</li></ul></article>
+          <article><h3>Vendeur</h3><p>Pour vendre en ligne sans site ni livreur à vous.</p>
+            <ul><li>Boutique en ligne avec vos catégories, vos photos et vos promotions limitées dans le temps</li><li>Commandes à accepter, livreur trouvé pour vous</li><li>Solde versé sur votre Mobile Money à la demande</li><li>Factures normalisées e-MECeF avec votre IFU et votre jeton DGI</li></ul></article>
+          <article><h3>Livreur</h3><p>Pour gagner des courses dans vos zones, à moto, tricycle ou voiture.</p>
+            <ul><li>Pièces vérifiées par l’équipe avant la première course</li><li>Courses proches proposées, itinéraire en un geste</li><li>Remise par scan du QR du client</li><li>Gains versés sur votre Mobile Money</li></ul></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="protection" class="guard" aria-labelledby="t-guard">
+      <div class="wrap">
+        <h2 id="t-guard">Ce qui vous protège</h2>
+        <dl class="guards">
+          <div><dt>Paiement bloqué jusqu’à la remise</dt><dd>La boutique et le livreur ne sont payés qu’au scan du QR ou à la saisie de votre code.</dd></div>
+          <div><dt>Colis absent, remboursé tout de suite</dt><dd>Si personne ne vous a remis le colis après le délai prévu, un geste suffit : l’argent revient sur votre portefeuille, et vous pouvez le retirer sur votre propre numéro Mobile Money.</dd></div>
+          <div><dt>72 heures pour réclamer</dt><dd>Article abîmé, manquant ou différent : photo à l’appui, la boutique répond et l’équipe KÓNÉCT tranche. Pendant ce temps, l’argent de la commande reste retenu.</dd></div>
+          <div><dt>Score de confiance</dt><dd>Chaque boutique et chaque livreur a un score sur 100, calculé à partir des notes des clients, des commandes menées à bien et des incidents.</dd></div>
+          <div><dt>Livreurs et boutiques vérifiés</dt><dd>Pièce d’identité, permis, carte grise, assurance pour les livreurs ; registre du commerce pour les boutiques. Contrôlés par l’équipe.</dd></div>
+          <div><dt>Factures en règle</dt><dd>Facture normalisée certifiée par la DGI (e-MECeF) quand la boutique est enregistrée ; sinon, facture KÓNÉCT clairement indiquée comme non normalisée.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="questions" class="faq" aria-labelledby="t-faq">
+      <div class="wrap narrow">
+        <h2 id="t-faq">Questions fréquentes</h2>
+        <details><summary>Combien coûte la livraison ?</summary><p>Le prix dépend de la distance entre la boutique et votre adresse, avec un plancher et un plafond. Il est affiché avant de payer. Le retrait en boutique est gratuit.</p></details>
+        <details><summary>Comment recharger mon portefeuille ?</summary><p>Par Mobile Money, sur la page de paiement sécurisée de FedaPay. Le portefeuille sert à payer vos commandes ; l’argent remboursé (colis absent, réclamation) peut repartir vers votre numéro Mobile Money.</p></details>
+        <details><summary>Que faire si mon colis n’arrive pas ?</summary><p>Ne donnez ni votre code ni votre QR. Passé le délai prévu, le bouton « Colis pas reçu ? » apparaît sur la commande : vous êtes remboursé tout de suite, et la boutique et le livreur sont prévenus.</p></details>
+        <details><summary>Je suis vendeur : quand suis-je payé ?</summary><p>À chaque remise, le prix des articles (moins la commission) s’ajoute à votre solde. Il devient disponible après le délai de réclamation, puis vous demandez son versement sur votre Mobile Money.</p></details>
+        <details><summary>Faut-il un e-MECeF pour vendre ?</summary><p>Non. Sans e-MECeF, KÓNÉCT établit une facture pour chaque vente, indiquée comme non normalisée. Si votre entreprise doit émettre des factures normalisées, entrez votre IFU et votre jeton e-MECeF dans les réglages de la boutique : chaque facture est alors certifiée par la DGI.</p></details>
+        <details><summary>Comment devenir livreur ?</summary><p>Ouvrez l’application, choisissez « Livreur », créez votre profil et déposez vos quatre pièces. Dès qu’elles sont acceptées, les courses de vos zones s’affichent.</p></details>
+      </div>
+    </section>
+
+    <section class="end">
+      <div class="wrap">
+        <h2>Prêt à commander, vendre ou livrer ?</h2>
+        <div class="end-btns"><a class="btn light" href="index.html">Ouvrir l’application</a><a class="btn ghost" href="/android" data-apk hidden download>Télécharger pour Android</a></div>
+        <p class="end-note" data-apk hidden>Sur Android, autorisez l’installation depuis votre navigateur quand le téléphone le demande. Sur iPhone, ouvrez l’application dans Safari puis « Sur l’écran d’accueil ».</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot"><div class="wrap row"><span>KÓNÉCT · marketplace et livraison au Bénin</span><span><a href="index.html">Application</a><a href="cgu.html">Conditions d’utilisation</a><a href="cgv.html">Conditions de vente</a><a href="confidentialite.html">Confidentialité</a><a href="mentions-legales.html">Mentions légales</a><a href="console.html">Espace équipe</a></span></div></footer>
+  <script src="vendor/qrcode.js"></script>
+  <script src="accueil.js"></script>
+</body>
+</html>
