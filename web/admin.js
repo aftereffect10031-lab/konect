@@ -24,16 +24,16 @@
   }, { space: 'admin' });
 
   K.route('/a/reglages', async (root) => {
-    const [sms, fp, wl, tf, dl, cr, po] = await Promise.all(['/admin/settings/sms', '/admin/settings/fedapay', '/admin/settings/wallet', '/admin/delivery/tariffs', '/admin/settings/delays', '/admin/commission-rates', '/admin/settings/payouts'].map((p) => K.api(p).catch(() => null)));
+    const [mail, fp, wl, tf, dl, cr, po] = await Promise.all(['/admin/settings/email', '/admin/settings/fedapay', '/admin/settings/wallet', '/admin/delivery/tariffs', '/admin/settings/delays', '/admin/commission-rates', '/admin/settings/payouts'].map((p) => K.api(p).catch(() => null)));
     const t = tf?.current ?? tf?.suggested;
     root.innerHTML = K.layout({
       title: 'Réglages', wide: true,
       body: `<div class="bento" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start">
-        <form class="card" id="sms"><h3>SMS (Twilio)</h3><p class="muted small">En service : ${esc(sms?.provider ?? '?')}${sms?.sendsRealSms ? '' : ' · aucun SMS réel'}.</p>
-          <label class="f">Identifiant du compte (AC…)</label><input class="i" name="twilioAccountSid" value="${esc(sms?.twilio?.accountSid)}">
-          <label class="f">Jeton</label><input class="i" name="twilioAuthToken" type="password" placeholder="${esc(sms?.twilio?.authToken ?? 'Jeton Twilio')}" autocomplete="off">
-          <label class="f">Nom d’expéditeur</label><input class="i" name="twilioFrom" value="${esc(sms?.twilio?.from)}" placeholder="KONECT">
-          <div class="btns" style="margin-top:14px"><button class="btn">Enregistrer</button><button type="button" class="btn ghost" data-act="smstest">Envoyer un test</button></div></form>
+        <form class="card" id="mail"><h3>E-mails (Brevo)</h3><p class="muted small">${mail?.sendsRealEmail ? `En service depuis ${esc(mail.from ?? '?')}` : 'Aucun e-mail réel : seul le premier administrateur peut se connecter'}.</p>
+          <label class="f">Clé d’API Brevo</label><input class="i" name="brevoApiKey" type="password" placeholder="${esc(mail?.brevo?.apiKey ?? 'xkeysib-…')}" autocomplete="off">
+          <label class="f">Adresse d’expédition</label><input class="i" name="from" type="email" value="${esc(mail?.from)}" placeholder="connexion@votre-domaine">
+          <label class="f">Nom d’expéditeur</label><input class="i" name="fromName" value="${esc(mail?.fromName ?? 'KÓNÉCT')}">
+          <div class="btns" style="margin-top:14px"><button class="btn">Enregistrer</button><button type="button" class="btn ghost" data-act="mailtest">Envoyer un test</button></div></form>
         <form class="card" id="fp"><h3>Paiements (FedaPay)</h3><p class="muted small">${fp?.configured ? `Configuré en ${esc(fp.environment)} · clé ${esc(fp.secretKey)}` : 'Non configuré'} · notifications à déclarer : <code>${esc(fp?.webhookUrl ?? '')}</code></p>
           <label class="f">Environnement</label><select class="i" name="environment"><option value="sandbox" ${fp?.environment === 'sandbox' ? 'selected' : ''}>Essai (sandbox)</option><option value="live" ${fp?.environment === 'live' ? 'selected' : ''}>Réel (live)</option></select>
           <label class="f">Clé secrète</label><input class="i" name="secretKey" type="password" placeholder="${esc(fp?.secretKey ?? 'sk_…')}" autocomplete="off">
@@ -70,14 +70,14 @@
       K.busy(e.submitter, async () => { await fn(f, r); K.toast('Enregistré.'); K.go(location.hash); });
     });
     const num = (f, keys) => Object.fromEntries(keys.map((k) => [k, Number(f.get(k))]));
-    on('sms', (f, r) => K.api('/admin/settings/sms', { method: 'PUT', body: { provider: 'twilio', twilioAccountSid: f.get('twilioAccountSid'), twilioAuthToken: f.get('twilioAuthToken') || undefined, twilioFrom: f.get('twilioFrom') || undefined, reason: r } }));
+    on('mail', (f, r) => K.api('/admin/settings/email', { method: 'PUT', body: { provider: 'brevo', brevoApiKey: f.get('brevoApiKey') || undefined, from: String(f.get('from') || '').trim(), fromName: String(f.get('fromName') || '').trim(), reason: r } }));
     on('fp', (f, r) => K.api('/admin/settings/fedapay', { method: 'PUT', body: { environment: f.get('environment'), secretKey: f.get('secretKey') || undefined, webhookSecret: f.get('webhookSecret') || undefined, callbackUrl: f.get('callbackUrl') || null, reason: r } }));
     on('tf', (f, r) => K.api('/admin/delivery/tariffs', { method: 'POST', body: { ...num(f, ['baseFee', 'includedKm', 'perKmFee', 'minFee', 'maxFee', 'roundingStep', 'roadFactor', 'maxDistanceKm']), reason: r } }));
     on('dl', (f, r) => K.api('/admin/settings/delays', { method: 'PUT', body: { ...num(f, ['driverInvitationSeconds', 'preparationMinutes', 'pickupBufferMinutes', 'averageSpeedKmh', 'claimWindowHours', 'missingReportMinutes']), reason: r } }));
     on('wl', (f, r) => K.api('/admin/settings/wallet', { method: 'PUT', body: { depositsEnabled: Boolean(f.get('depositsEnabled')), ...num(f, ['minDeposit', 'maxDeposit', 'maxBalance']), reason: r } }));
     on('po', (f, r) => K.api('/admin/settings/payouts', { method: 'PUT', body: { ...num(f, ['minAmount', 'clientMinAmount', 'clientDailyMax']), autoSendClient: Boolean(f.get('autoSendClient')), reason: r } }));
     on('cr', (f, r) => K.api('/admin/commission-rates', { method: 'POST', body: { kind: f.get('kind'), rateBps: Math.round(Number(f.get('pct')) * 100), reason: r } }));
-    root.querySelector('[data-act=smstest]').onclick = async (e) => { const p = await K.prompt('SMS de test', 'Numéro', { type: 'tel', placeholder: '01 97 12 34 56' }); if (p) K.busy(e.target, async () => { await K.api('/admin/settings/sms/test', { method: 'POST', body: { phone: p } }); K.toast('SMS envoyé.'); }); };
+    root.querySelector('[data-act=mailtest]').onclick = async (e) => { const p = await K.prompt('E-mail de test', 'Adresse', { type: 'email', placeholder: 'vous@exemple.com' }); if (p) K.busy(e.target, async () => { await K.api('/admin/settings/email/test', { method: 'POST', body: { email: p } }); K.toast('E-mail envoyé.'); }); };
     root.querySelector('[data-act=fptest]').onclick = (e) => K.busy(e.target, async () => { const r = await K.api('/admin/settings/fedapay/test', { method: 'POST' }); K.toast(r.ok ? `FedaPay accepte la clé (${r.environment}).` : r.message, !r.ok); });
   }, { space: 'admin' });
 

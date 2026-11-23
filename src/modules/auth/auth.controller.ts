@@ -12,9 +12,9 @@ export class AuthController {
 
   @Post('otp/request')
   @HttpCode(202)
-  @ApiOperation({ summary: 'Envoyer un code de connexion par SMS' })
+  @ApiOperation({ summary: 'Envoyer un code de connexion par e-mail (adresse demandée à la première connexion)' })
   request(@Body() dto: RequestOtpDto, @ClientIp() ip: string | null) {
-    return this.auth.requestOtp(dto.phone, ip);
+    return this.auth.requestOtp(dto.phone, dto.email, ip);
   }
 
   @Post('otp/verify')

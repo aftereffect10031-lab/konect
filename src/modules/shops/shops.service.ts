@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ENV, Env } from '../../config/env';
-import { SmsService } from '../auth/sms';
+import { MailService, normalizeEmail } from '../auth/mail';
 import { and, asc, count, eq, like, or } from 'drizzle-orm';
 import { DB, Db } from '../../db/db.module';
 import { shopMembers, shops, users, zones } from '../../db/schema';
@@ -25,7 +25,7 @@ export class ShopsService {
     private readonly notifications: NotificationsService,
     private readonly verification: VerificationService,
     @Inject(ENV) private readonly env: Env,
-    private readonly sms: SmsService,
+    private readonly mail: MailService,
   ) {}
 
   private phoneOrFail(raw: string) {
@@ -227,18 +227,30 @@ export class ShopsService {
       }
       return row;
     });
-    // Numéro encore sans compte : un SMS l'invite à se connecter ; l'invitation s'active à sa première connexion.
-    let smsSent = false;
-    if (!existingUser) {
-      const link = this.env.PUBLIC_API_URL ? ` ${this.env.PUBLIC_API_URL.replace(/\/$/, '')}/app/` : '';
+    // Numéro encore sans compte : un e-mail l'invite à se connecter (si l'adresse est donnée) ;
+    // l'invitation s'active à sa première connexion avec ce numéro.
+    let emailSent = false;
+    const to = normalizeEmail(dto.email);
+    if (!existingUser && to) {
+      const link = this.env.PUBLIC_API_URL ? `${this.env.PUBLIC_API_URL.replace(/\/$/, '')}/app/` : null;
       try {
-        await this.sms.send(phone, `${shop.name} vous invite dans son équipe sur KONECT. Connectez-vous avec ce numéro pour rejoindre la boutique :${link || ' ouvrez l’application KONECT.'}`);
-        smsSent = true;
+        await this.mail.send({
+          to,
+          subject: `${shop.name} vous invite dans son équipe sur KÓNÉCT`,
+          text: [
+            'Bonjour,',
+            '',
+            `${shop.name} vous invite à rejoindre son équipe sur KÓNÉCT.`,
+            `Connectez-vous avec le numéro ${formatBeninPhone(phone)} et cette adresse e-mail${link ? ` : ${link}` : ' dans l’application KÓNÉCT.'}`,
+            'La boutique apparaîtra dans votre compte dès la première connexion.',
+          ].join('\n'),
+        });
+        emailSent = true;
       } catch (e) {
-        this.logger.warn(`SMS d’invitation non envoyé : ${(e as Error).message}`);
+        this.logger.warn(`E-mail d’invitation non envoyé : ${(e as Error).message}`);
       }
     }
-    return { ...member, phone: formatBeninPhone(member.phone), smsSent };
+    return { ...member, phone: formatBeninPhone(member.phone), emailSent };
   }
 
   /**

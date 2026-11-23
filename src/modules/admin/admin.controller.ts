@@ -5,6 +5,7 @@ import { STAFF_ROLES } from '../../common/auth/permissions';
 import { AdminService } from './admin.service';
 import {
   AuditQuery,
+  ChangeEmailDto,
   CreateCategoryDto,
   CreateCommissionRateDto,
   CreateZoneDto,
@@ -78,6 +79,14 @@ export class AdminController {
   @ApiOperation({ summary: 'Réactiver un compte' })
   reactivate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReasonDto, @CurrentUser() actor: AuthUser, @ClientIp() ip: string | null) {
     return this.admin.reactivateUser(id, dto.reason, actor, ip);
+  }
+
+  @Post('users/:id/email')
+  @HttpCode(200)
+  @RequirePermission('accounts.suspend')
+  @ApiOperation({ summary: 'Changer l’adresse e-mail où arrivent les codes de connexion d’un compte' })
+  changeEmail(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ChangeEmailDto, @CurrentUser() actor: AuthUser, @ClientIp() ip: string | null) {
+    return this.admin.changeEmail(id, dto.email, dto.reason, actor, ip);
   }
 
   @Post('users/:id/roles')

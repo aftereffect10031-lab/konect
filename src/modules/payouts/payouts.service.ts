@@ -249,7 +249,7 @@ export class PayoutsService implements OnModuleInit, OnModuleDestroy {
     return this.view(row);
   }
 
-  /** Retrait de l'argent remboursé d'un client, toujours vers le numéro de son compte (vérifié par SMS). */
+  /** Retrait de l'argent remboursé d'un client, toujours vers le numéro de son compte. */
   async clientWithdraw(user: AuthUser, amount: number, method: (typeof PAYOUT_METHODS)[number], ip: string | null) {
     const [u] = await this.db.select({ phone: users.phone, fullName: users.fullName }).from(users).where(eq(users.id, user.id));
     const name = (u.fullName ?? '').trim();

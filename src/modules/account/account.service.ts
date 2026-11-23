@@ -43,6 +43,7 @@ export class AccountService {
     return {
       id: user.id,
       phone: formatBeninPhone(user.phone),
+      email: user.email,
       fullName: user.fullName,
       accountType: user.accountType,
       profileComplete: Boolean(user.fullName),
@@ -106,7 +107,7 @@ export class AccountService {
       const now = new Date();
       await tx
         .update(users)
-        .set({ phone: `supprime:${userId}`, fullName: null, billingName: null, billingIfu: null, deletedAt: now, status: 'suspended', suspendedReason: 'Compte supprimé à la demande de la personne', suspendedAt: now, updatedAt: now })
+        .set({ phone: `supprime:${userId}`, email: null, fullName: null, billingName: null, billingIfu: null, deletedAt: now, status: 'suspended', suspendedReason: 'Compte supprimé à la demande de la personne', suspendedAt: now, updatedAt: now })
         .where(eq(users.id, userId));
       await tx.update(refreshTokens).set({ revokedAt: now }).where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
       await tx.delete(addresses).where(eq(addresses.userId, userId));

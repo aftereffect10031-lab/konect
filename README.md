@@ -2,8 +2,8 @@
 
 Ce dépôt contient tout KÓNÉCT : le serveur (API), la page d'accueil, l'application web installable (`/app/`) et la console d'administration (`/console`), tous servis par le même serveur. Pour le mettre en ligne : `deploy/MISE-EN-LIGNE.md`.
 
-- **Phase 3** : comptes par code SMS, boutiques et équipes, vérification des boutiques et des livreurs, produits, marketplace, console d'administration.
-- **Phase 4** : SMS par Twilio, tarif et délais de livraison selon la distance, portefeuille alimenté par FedaPay, grand livre en partie double.
+- **Phase 3** : comptes par code de connexion (aujourd'hui envoyé par e-mail), boutiques et équipes, vérification des boutiques et des livreurs, produits, marketplace, console d'administration.
+- **Phase 4** : tarif et délais de livraison selon la distance, portefeuille alimenté par FedaPay, grand livre en partie double.
 - **Phase 7** : code QR de remise, colis absent remboursé tout de suite (et retirable vers Mobile Money), factures normalisées e-MECeF ou factures KÓNÉCT, console d'administration pour ordinateur avec double vérification, page d'accueil publique.
 - **Phase 6** : versements aux boutiques et aux livreurs, réclamations, avis et score de confiance, notifications sur le téléphone.
 - **Phase 5** : catégories propres à chaque boutique, promotions limitées dans le temps, liens de partage avec aperçu sur les réseaux sociaux, fiche publique complète de la boutique (téléphone, position, réseaux sociaux), commandes payées depuis le portefeuille, retrait en boutique, missions des livreurs, suivi du livreur en direct, répartition de l'argent à la remise du colis.
@@ -14,7 +14,7 @@ Aucun paiement n'est simulé : un portefeuille n'est crédité qu'après relectu
 
 La racine du serveur (`/`) mène à la **page d'accueil** qui explique KÓNÉCT (`web/accueil.html`) ; l'application est à `/app/`, la **console d'administration** à `/console`.
 
-Ouvrez `http://localhost:3000/app/` (ou l'adresse de votre serveur). À la première ouverture, l'application demande qui vous êtes : **client**, **vendeur** ou **livreur**. Vient ensuite l'inscription (numéro, code SMS, nom) ; le vendeur enchaîne sur la création de sa boutique, le livreur sur son profil (véhicule, zones, Mobile Money).
+Ouvrez `http://localhost:3000/app/` (ou l'adresse de votre serveur). À la première ouverture, l'application demande qui vous êtes : **client**, **vendeur** ou **livreur**. Vient ensuite l'inscription (numéro, adresse e-mail et code reçu par e-mail, nom) ; le vendeur enchaîne sur la création de sa boutique, le livreur sur son profil (véhicule, zones, Mobile Money).
 
 Ce profil est enregistré sur le compte (`users.account_type`). Chaque compte ne voit que son espace, plus la page générale (la marketplace) :
 
@@ -30,7 +30,7 @@ Les quatre espaces :
 | Client | Marketplace et offres en cours, vitrines des boutiques (appeler, itinéraire, WhatsApp, réseaux sociaux), panier multi-boutiques, livraison ou retrait sur place, portefeuille et recharge FedaPay, suivi du livreur sur la carte avec temps restant |
 | Boutique | Commandes à accepter, préparer, remettre ; produits, photos, stock ; catégories propres ; promotions datées ; fiche publique ; vérification ; équipe ; partage des produits et de la boutique |
 | Livreur | Profil et pièces, courses disponibles dans ses zones, prise de course, itinéraire, partage de position pendant la course, remise contre le code du client, gains |
-| Administration | Vérification des pièces, réglages (Twilio, FedaPay, tarif, délais, limites, commissions), dépôts et contrôle comptable ; pour tout le reste, la console sur ordinateur |
+| Administration | Vérification des pièces, réglages (e-mails, FedaPay, tarif, délais, limites, commissions), dépôts et contrôle comptable ; pour tout le reste, la console sur ordinateur |
 
 L'interface suit un style « verre liquide » : fond de taches de couleur qui bougent lentement, en-tête et barre d'onglets en verre dépoli, goutte qui glisse sous l'onglet actif, grands titres qui se replient au défilement, feuilles qui montent avec un ressort et se ferment d'un geste vers le bas, messages qui s'ouvrent en haut de l'écran. Les animations s'arrêtent si le téléphone demande de réduire les mouvements.
 
@@ -57,7 +57,7 @@ npm run db:migrate               # crée les tables, les protections et le réf�
 npm run start:dev                # http://localhost:3000/v1, documentation sur http://localhost:3000/docs
 ```
 
-**Se connecter en développement.** Le fournisseur SMS de développement n'envoie rien : le code s'affiche dans le journal du serveur (`SMS non envoyé … votre code est 123456`).
+**Se connecter en développement.** On se connecte avec son numéro ; le code part par e-mail. Le fournisseur d'e-mail de développement n'envoie rien : le message s'affiche dans le journal du serveur et le code y est lisible. À la première connexion d'un numéro, l'adresse e-mail est demandée.
 
 **Créer le premier administrateur.** L'API ne permet pas de s'attribuer un rôle d'équipe : le premier se donne en ligne de commande, puis les suivants depuis la console.
 
@@ -68,7 +68,7 @@ npm run admin:grant -- "01 97 12 34 56" admin     # rôles possibles : admin, fi
 ## Tests
 
 ```bash
-npm test             # tout : 66 tests unitaires et 214 tests de bout en bout
+npm test             # tout : 66 tests unitaires et 213 tests de bout en bout
 npm run test:unit    # sans base de données
 npm run test:e2e     # sur un vrai PostgreSQL
 npm run typecheck
@@ -76,9 +76,9 @@ npm run typecheck
 
 Les tests de bout en bout démarrent eux-mêmes un PostgreSQL 17 embarqué (paquet `embedded-postgres`), sans Docker. Pour utiliser un serveur existant à la place, donnez son adresse sans nom de base : `TEST_PG_SERVER_URL=postgres://konect:konect@localhost:5432 npm run test:e2e`. Une base modèle est migrée une fois, puis chaque fichier de test travaille sur sa propre copie, supprimée à la fin.
 
-Les paiements sont testés contre un faux serveur FedaPay local (`test/fake-fedapay.ts`) et les SMS contre un faux client Twilio : aucun appel réel n'est fait pendant les tests, et l'adresse de remplacement `FEDAPAY_API_BASE` est refusée en production.
+Les paiements sont testés contre un faux serveur FedaPay local (`test/fake-fedapay.ts`) et les e-mails contre un faux serveur Brevo : aucun appel réel n'est fait pendant les tests, et l'adresse de remplacement `FEDAPAY_API_BASE` est refusée en production.
 
-Ce qui est couvert : connexion (limites d'essais et d'envois, expiration, rotation des sessions et détection de rejeu, y compris avec des requêtes simultanées), compte et adresses, boutiques et permissions de chaque rôle d'employé, produits et règles de prix, photos contrôlées par leur contenu réel, visibilité sur la marketplace, pagination, vérification complète d'une boutique et d'un livreur, suspension, rôles d'équipe, modération, référentiel, taux de commission, refus par la base de toute modification du journal d'audit, santé du service ; et pour la phase 4 : SMS Twilio en production (envoi, réglage chiffré, échec, absence de fournisseur), tarif et délais de livraison (calcul, plancher, plafond, distance maximale, épingles), dépôts FedaPay (lien de paiement, signature, relecture, crédit unique y compris avec 8 notifications simultanées, montant falsifié, refus, panne du prestataire, limites), grand livre refusant en base toute opération déséquilibrée ou retouchée.
+Ce qui est couvert : connexion (limites d'essais et d'envois, expiration, rotation des sessions et détection de rejeu, y compris avec des requêtes simultanées), compte et adresses, boutiques et permissions de chaque rôle d'employé, produits et règles de prix, photos contrôlées par leur contenu réel, visibilité sur la marketplace, pagination, vérification complète d'une boutique et d'un livreur, suspension, rôles d'équipe, modération, référentiel, taux de commission, refus par la base de toute modification du journal d'audit, santé du service ; et pour la phase 4 : e-mails par Brevo (envoi, réglage chiffré, échec, absence de fournisseur, changement d'adresse), tarif et délais de livraison (calcul, plancher, plafond, distance maximale, épingles), dépôts FedaPay (lien de paiement, signature, relecture, crédit unique y compris avec 8 notifications simultanées, montant falsifié, refus, panne du prestataire, limites), grand livre refusant en base toute opération déséquilibrée ou retouchée.
 
 ## Variables d'environnement
 
@@ -102,10 +102,10 @@ Toutes sont lues et vérifiées au démarrage ; le serveur refuse de démarrer s
 | `OTP_MAX_PER_WINDOW` / `OTP_WINDOW_SECONDS` | `3` / `900` | Codes par numéro sur 15 minutes |
 | `OTP_MAX_PER_DAY` | `10` | Codes par numéro et par jour |
 | `OTP_MAX_PER_IP_PER_HOUR` | `30` | Codes par adresse IP et par heure |
-| `SMS_PROVIDER` | `console` | Fournisseur de départ : `console` (aucun envoi) ou `twilio`. Le réglage fait ensuite dans la console prime. |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | — | Compte Twilio de départ, obligatoire avec `SMS_PROVIDER=twilio` |
-| `TWILIO_FROM` ou `TWILIO_MESSAGING_SERVICE_SID` | — | Nom d'expéditeur enregistré (11 caractères au plus) ou service de messagerie Twilio |
-| `SETTINGS_ENCRYPTION_KEY` | obligatoire | Chiffre les secrets saisis dans la console (Twilio, FedaPay), 32 caractères au moins. La changer oblige à ressaisir ces secrets. |
+| `EMAIL_PROVIDER` | `console` | Envoi des codes de connexion : `console` (aucun envoi) ou `brevo`. Choisi seul quand `BREVO_API_KEY` est donné. Le réglage fait ensuite dans la console prime. |
+| `BREVO_API_KEY`, `EMAIL_FROM` | — | Clé d'API Brevo et adresse d'expédition vérifiée chez Brevo |
+| `EMAIL_FROM_NAME` | `KÓNÉCT` | Nom d'expéditeur des e-mails |
+| `SETTINGS_ENCRYPTION_KEY` | obligatoire | Chiffre les secrets saisis dans la console (Brevo, FedaPay, e-MECeF), 32 caractères au moins. La changer oblige à ressaisir ces secrets. |
 | `PUBLIC_API_URL` | — | Adresse publique de l'API, pour afficher l'adresse de notification à déclarer chez FedaPay |
 | `FEDAPAY_API_BASE` | — | Réservé aux tests ; refusé en production |
 | `PAYOUT_SYNC_INTERVAL_MS` | `120000` | Relecture des versements en cours chez FedaPay ; `0` la coupe |
@@ -115,8 +115,10 @@ Toutes sont lues et vérifiées au démarrage ; le serveur refuse de démarrer s
 | `DISPATCH_INTERVAL_MS` | `10000` | Passage d'une course au livreur suivant quand le délai de réponse est écoulé ; `0` le coupe |
 | `DEPOSIT_SYNC_INTERVAL_MS` | `120000` | Relecture chez FedaPay des dépôts restés en attente (notification perdue) ; `0` la coupe |
 | `RETENTION_INTERVAL_MS` | `21600000` | Effacement des données arrivées au bout de leur durée de conservation (toutes les 6 h) ; `0` le coupe |
+| `FIRST_ADMIN_PHONE`, `FIRST_ADMIN_EMAIL` | — | Hébergeurs sans console (Render) : ce numéro, avec cette adresse, devient administrateur au premier démarrage (`dist/db/prepare.js`) ; tant qu'aucun service d'e-mail n'est réglé, son code de connexion est écrit dans le journal du serveur |
+| `RENDER_EXTERNAL_URL` | fourni par Render | Sert d'adresse publique tant que `PUBLIC_API_URL` est vide |
 | `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256` | — | Application Google Play (Trusted Web Activity) : publie `/.well-known/assetlinks.json`. Empreintes séparées par des virgules |
-| `STORAGE_DRIVER` | `local` | `local` (disque) ou `s3` (stockage objet compatible S3) |
+| `STORAGE_DRIVER` | `local` | `local` (disque), `database` (dans PostgreSQL, pour Render) ou `s3` (stockage objet compatible S3) |
 | `STORAGE_LOCAL_DIR` | `./storage` | Dossier des fichiers en mode `local` |
 | `S3_BUCKET`, `S3_REGION` | — | Obligatoires en mode `s3` |
 | `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | — | Pour un service compatible S3 autre qu'AWS, ou sans rôle machine |
@@ -126,7 +128,7 @@ Toutes sont lues et vérifiées au démarrage ; le serveur refuse de démarrer s
 
 En production, le serveur refuse aussi les secrets d'exemple de `.env.example`.
 
-Les clés FedaPay, le compte Twilio, le tarif de livraison, les délais et les limites du portefeuille ne sont pas des variables d'environnement : ils se règlent dans la console (routes `/v1/admin/settings/…` et `/v1/admin/delivery/tariffs`), chaque changement exigeant un motif inscrit au journal d'audit.
+Les clés FedaPay, le service d'e-mail, le tarif de livraison, les délais et les limites du portefeuille ne sont pas des variables d'environnement : ils se règlent dans la console (routes `/v1/admin/settings/…` et `/v1/admin/delivery/tariffs`), chaque changement exigeant un motif inscrit au journal d'audit.
 
 ## Scripts
 
@@ -198,7 +200,7 @@ Monolithe modulaire NestJS 11, PostgreSQL, Drizzle ORM. Chaque module correspond
 
 **Mise en ligne sur un serveur : suivez `deploy/MISE-EN-LIGNE.md`.** Le script `deploy/installer.sh` installe tout sur un VPS Ubuntu ou Debian (Docker, base PostgreSQL, serveur, https automatique par Caddy et Let's Encrypt, premier administrateur, sauvegarde chaque nuit) ; `deploy/mettre-a-jour.sh` applique une nouvelle version ; `deploy/administrateur.sh` sert de secours. La liste ci-dessous reste à vérifier.
 
-1. **Twilio** : faire enregistrer le nom d'expéditeur (par exemple KONECT) pour le Bénin, puis le saisir avec le compte dans la console, ou dans les variables `TWILIO_*` pour la toute première connexion. Sans fournisseur réel, aucun code ne part en production et la connexion répond « SMS non configuré ».
+1. **E-mails (Brevo)** : créer le compte, vérifier l'adresse d'expédition (de préférence sur votre domaine), créer une clé d'API, puis les saisir dans la console (Réglages > E-mails) ou dans `BREVO_API_KEY` et `EMAIL_FROM`.
 2. **FedaPay** : clé secrète live et secret du point de notification saisis dans la console ; adresse `https://<votre-api>/v1/webhooks/fedapay` déclarée dans le tableau de bord FedaPay ; un dépôt réel de petit montant pour valider le parcours complet. Vérifier auparavant le point réglementaire du portefeuille (voir « Paiements »).
 3. **Tarif de livraison** : confirmer ou ajuster le tarif proposé dans la console ; aucune livraison ne se calcule sans tarif.
 4. **Stockage objet** : `STORAGE_DRIVER=s3`. Le pilote S3 est écrit mais n'a pas été essayé contre un vrai service : faites un essai de dépôt et de lecture avant l'ouverture.
@@ -209,13 +211,11 @@ Monolithe modulaire NestJS 11, PostgreSQL, Drizzle ORM. Chaque module correspond
 
 Le `Dockerfile` et le `docker-compose.yml` sont fournis pour ces étapes ; leur configuration a été validée (`docker compose config`) mais ils n'ont pas pu être lancés dans l'environnement où ce code a été écrit (Docker Hub inaccessible). Le reste du parcours (compilation, migrations, démarrage en mode production, pages web, construction de l'application Android) a été exécuté sur un vrai PostgreSQL.
 
-## SMS (Twilio)
+## Connexion par e-mail (Brevo)
 
-Les codes de connexion partent par l'API Messages de Twilio, via le SDK officiel. Le fournisseur se choisit dans la console (`PUT /v1/admin/settings/sms`) : identifiant de compte, jeton (chiffré en base, jamais renvoyé), et soit un nom d'expéditeur, soit un service de messagerie Twilio. Un bouton d'envoi de test existe (`POST /v1/admin/settings/sms/test`).
+Le **numéro de téléphone** reste l'identifiant du compte (Mobile Money, livraisons, équipes) ; le **code de connexion arrive par e-mail**. À la première connexion d'un numéro, l'adresse est demandée ; le code envoyé à cette adresse la vérifie, et elle devient celle du compte. Ensuite, le code part toujours à l'adresse du compte, quelle que soit l'adresse saisie : changer d'adresse passe par l'équipe (console, Comptes > « E-mail », avec un motif) ou par `deploy/administrateur.sh email`. Une adresse n'appartient qu'à un compte. Limites : par numéro, par adresse (10 codes par jour) et par réseau.
 
-Au Bénin, Twilio indique que le réseau MTN n'accepte pas d'expéditeur numérique international : il faut un nom d'expéditeur alphanumérique, à faire enregistrer avant le lancement.
-
-Tant que la console n'a rien enregistré, les variables `SMS_PROVIDER` et `TWILIO_*` s'appliquent : c'est ce qui permet au premier administrateur de recevoir son code. Si l'envoi échoue, le code n'est pas conservé et ne compte pas dans les limites de la personne.
+Les e-mails partent par l'API transactionnelle de Brevo (`POST https://api.brevo.com/v3/smtp/email`, clé dans l'en-tête `api-key`), en https : cela fonctionne aussi sur les hébergeurs qui ferment les ports SMTP. Le fournisseur se règle dans la console (`PUT /v1/admin/settings/email`, clé chiffrée, e-mail de test) ou par `BREVO_API_KEY` et `EMAIL_FROM`. En production sans fournisseur réel, les codes sont refusés (`EMAIL_NOT_CONFIGURED`), sauf celui du premier administrateur (`FIRST_ADMIN_EMAIL`), écrit dans le journal du serveur pour la mise en place.
 
 ## Livraison
 
@@ -294,7 +294,7 @@ Les notifications partent aussi sur les téléphones abonnés, même application
 
 Si le colis n'est pas remis (ni code ni QR validé), le client le signale depuis la commande, une fois passé un délai après l'acceptation de la boutique (`missingReportMinutes`, 90 minutes par défaut, réglable). Il est **remboursé tout de suite** sur son portefeuille ; la commande est annulée ; la boutique et le livreur sont prévenus. Un colis déjà parti avec le livreur doit revenir à la boutique : le livreur le voit dans ses courses, la boutique confirme le retour. L'incident compte dans le score de confiance de la boutique (colis jamais parti) ou du livreur (colis en route). Après la remise, le bouton disparaît : il reste la réclamation.
 
-**Retrait vers Mobile Money.** L'argent remboursé (colis absent, réclamation) peut repartir sur le Mobile Money du client, **toujours vers le numéro de son compte** (vérifié par SMS). MTN et Moov partent tout de suite par FedaPay si l'envoi automatique est activé (réglage `autoSendClient`) ; Celtiis, ou un envoi refusé par FedaPay, attend l'équipe. L'argent rechargé, lui, sert aux achats et ne se retire pas (prudence vis-à-vis des règles de la BCEAO sur la monnaie électronique). Minimum et plafond par 24 heures se règlent dans la console.
+**Retrait vers Mobile Money.** L'argent remboursé (colis absent, réclamation) peut repartir sur le Mobile Money du client, **toujours vers le numéro de son compte**. MTN et Moov partent tout de suite par FedaPay si l'envoi automatique est activé (réglage `autoSendClient`) ; Celtiis, ou un envoi refusé par FedaPay, attend l'équipe. L'argent rechargé, lui, sert aux achats et ne se retire pas (prudence vis-à-vis des règles de la BCEAO sur la monnaie électronique). Minimum et plafond par 24 heures se règlent dans la console.
 
 ## Factures
 
@@ -325,7 +325,7 @@ Le client la reçoit dans la commande (notification), peut l'imprimer ou l'enreg
 | Litiges, Argent, Factures | Réclamations à trancher, versements et retraits à valider, factures en échec ou à vérifier |
 | Équipe, Réglages, Journal, Sécurité | Rôles, tous les réglages, journal d'audit, règle de double vérification |
 
-**Double vérification.** Entrer dans la console exige, après le code SMS, le code à 6 chiffres d'une application d'authentification (TOTP, RFC 6238 : Google Authenticator, Microsoft Authenticator, 2FAS…). Le secret est gardé chiffré ; un code ne sert qu'une fois ; 5 erreurs bloquent 15 minutes ; une vérification vaut 12 heures pour la session (elle suit les renouvellements de session). Dès qu'un membre l'a activée, **toute** l'administration la lui demande, y compris dans l'application mobile (qui affiche alors la demande de code). Un administrateur peut la rendre **obligatoire pour toute l'équipe** (page Sécurité) et réinitialiser celle d'un membre qui a perdu son téléphone.
+**Double vérification.** Entrer dans la console exige, après le code reçu par e-mail, le code à 6 chiffres d'une application d'authentification (TOTP, RFC 6238 : Google Authenticator, Microsoft Authenticator, 2FAS…). Le secret est gardé chiffré ; un code ne sert qu'une fois ; 5 erreurs bloquent 15 minutes ; une vérification vaut 12 heures pour la session (elle suit les renouvellements de session). Dès qu'un membre l'a activée, **toute** l'administration la lui demande, y compris dans l'application mobile (qui affiche alors la demande de code). Un administrateur peut la rendre **obligatoire pour toute l'équipe** (page Sécurité) et réinitialiser celle d'un membre qui a perdu son téléphone.
 
 ## Attribution des courses
 
@@ -340,8 +340,16 @@ Le client voit la **quantité en stock** de chaque produit et de chaque déclina
 - **Pages** : `cgu.html`, `cgv.html`, `confidentialite.html`, `mentions-legales.html`, `suppression-compte.html` (aussi à `/cgu`, `/cgv`, `/confidentialite`, `/mentions-legales`, `/suppression-compte`). Elles se remplissent avec les mentions saisies dans la console (Réglages > Mentions légales, servies par `GET /v1/legal`) et affichent un avertissement tant qu'elles sont incomplètes. Textes rédigés d'après le fonctionnement réel de l'application et la loi n° 2017-20 portant Code du numérique (livre V) : **à faire relire par un juriste**.
 - **Acceptation** : case à cocher à la connexion, enregistrée avec sa version (`terms_accepted_at`, `terms_version`). Changer la version dans la console redemande l'acceptation à chacun. Commander, ouvrir une boutique ou devenir livreur est refusé (`TERMS_REQUIRED`) sans acceptation.
 - **Suppression de compte** (Compte > « Supprimer mon compte », `POST /v1/me/delete`) : refusée tant qu'il reste de l'argent, une commande, une course, un retrait, un dépôt, une réclamation ou une boutique à son nom (le serveur donne la liste des raisons). Sinon le nom, le numéro, les adresses, les notifications, les sessions et les accès sont effacés ; commandes, factures et écritures restent, rattachées à un compte anonyme. Le numéro peut ouvrir un nouveau compte.
-- **Conservation** : codes SMS 30 jours, sessions expirées 30 jours, positions des livreurs 30 jours, trajets 6 mois, notifications 12 mois ; effacement automatique.
+- **Conservation** : codes de connexion 30 jours, sessions expirées 30 jours, positions des livreurs 30 jours, trajets 6 mois, notifications 12 mois ; effacement automatique.
 - **Factures au nom d'une entreprise** : le client peut donner une raison sociale et un IFU (Compte) ; ils figurent sur ses factures, et l'IFU est transmis à l'e-MECeF.
+
+## Application réservée au téléphone
+
+L'application (`/app/`) ne s'ouvre que sur téléphone ou tablette, y compris dans l'application Android. Sur ordinateur, elle affiche un code QR et l'adresse à ouvrir sur le téléphone ; la console d'administration (`/console`) reste, elle, sur ordinateur. La page d'accueil a une section **Installer l'application** : sur Android, le bouton déclenche l'installation proposée par le navigateur (application installée avec son icône, notifications comprises), avec en plus le fichier Android s'il a été construit ; sur iPhone, les trois gestes de Safari ; sur ordinateur, un code QR qui ouvre cette section sur le téléphone.
+
+## Hébergement sur Render
+
+`render.yaml` crée d'un coup sur Render le service web (image Docker) et la base PostgreSQL, avec des secrets générés par Render. Au démarrage, `node dist/db/prepare.js` applique les migrations et nomme le premier administrateur (`FIRST_ADMIN_PHONE`). Les fichiers (photos, pièces) sont gardés dans la base (`STORAGE_DRIVER=database`, table `file_blobs`), car le disque d'un service Render s'efface à chaque redémarrage. Si `EMAIL_PROVIDER` n'est pas donné, Brevo est choisi dès que sa clé est présente. Guide pas à pas : `deploy/RENDER.md`.
 
 ## Application Android
 
@@ -353,25 +361,25 @@ Les frais FedaPay de votre contrat (en %, sur les dépôts et sur les versements
 
 ## Équipe de la boutique
 
-Inviter un numéro sans compte lui envoie un SMS avec le lien de l'application ; l'invitation s'active à sa première connexion. Le propriétaire peut **transmettre la boutique** à un membre actif (Équipe > « Transmettre ») : il en devient gérant.
+Inviter un numéro sans compte peut lui envoyer un e-mail avec le lien de l'application (si son adresse est donnée) ; l'invitation s'active à sa première connexion avec ce numéro. Le propriétaire peut **transmettre la boutique** à un membre actif (Équipe > « Transmettre ») : il en devient gérant.
 
 ## Limites connues
 
 - Le suivi en direct passe par la mémoire du serveur : à plusieurs serveurs, il faudra un relais (Redis).
 - Aucun taux de commission n'est fixé par défaut : la console le demande explicitement.
-- Le SDK Twilio, les versements FedaPay et l'e-MECeF ne sont essayés ici que contre des faux serveurs : un premier essai réel reste à faire avec les comptes de production (et la plateforme de test de la DGI pour l'e-MECeF).
+- Brevo, les versements FedaPay et l'e-MECeF ne sont essayés ici que contre des faux serveurs : un premier essai réel reste à faire avec les comptes de production (et la plateforme de test de la DGI pour l'e-MECeF).
 - L'application Android n'a pas été essayée ici sur un vrai téléphone : seule sa construction et sa signature l'ont été.
 
 ## Routes
 
-Liste générée depuis la description OpenAPI (190 opérations documentées).
+Liste générée depuis la description OpenAPI (191 opérations documentées).
 
 
 **Connexion**
 
 | Méthode | Route | Rôle |
 |---|---|---|
-| POST | `/v1/auth/otp/request` | Envoyer un code de connexion par SMS |
+| POST | `/v1/auth/otp/request` | Envoyer un code de connexion par e-mail (adresse demandée à la première connexion) |
 | POST | `/v1/auth/otp/verify` | Vérifier le code et ouvrir une session ; crée le compte au premier passage |
 | POST | `/v1/auth/refresh` | Renouveler la session ; chaque jeton de renouvellement ne sert qu’une fois |
 | POST | `/v1/auth/logout` | Fermer la session |
@@ -503,9 +511,9 @@ Liste générée depuis la description OpenAPI (190 opérations documentées).
 | Méthode | Route | Rôle |
 |---|---|---|
 | PUT | `/v1/admin/settings/app-links` | Liens Google Play et App Store affichés sur les pages de partage |
-| GET | `/v1/admin/settings/sms` | Fournisseur SMS en service, sans secret |
-| PUT | `/v1/admin/settings/sms` | Choisir le fournisseur SMS et enregistrer le compte Twilio ; le jeton est chiffré |
-| POST | `/v1/admin/settings/sms/test` | Envoyer un SMS de test |
+| GET | `/v1/admin/settings/email` | Service d’e-mail en place (codes de connexion), sans secret |
+| PUT | `/v1/admin/settings/email` | Choisir le service d’e-mail et enregistrer la clé Brevo ; la clé est chiffrée |
+| POST | `/v1/admin/settings/email/test` | Envoyer un e-mail de test |
 | GET | `/v1/admin/delivery/tariffs` | Tarif de livraison en vigueur, historique et tarif proposé |
 | POST | `/v1/admin/delivery/tariffs` | Fixer un nouveau tarif de livraison ; l’historique ne se modifie jamais |
 | GET | `/v1/admin/settings/delays` | Délais : invitation, préparation, retrait, vitesse moyenne, réclamation |
@@ -568,6 +576,7 @@ Liste générée depuis la description OpenAPI (190 opérations documentées).
 | GET | `/v1/admin/users/{id}` | Fiche d’un compte |
 | POST | `/v1/admin/users/{id}/suspend` | Suspendre un compte : sessions fermées immédiatement |
 | POST | `/v1/admin/users/{id}/reactivate` | Réactiver un compte |
+| POST | `/v1/admin/users/{id}/email` | Changer l’adresse e-mail où arrivent les codes de connexion d’un compte |
 | POST | `/v1/admin/users/{id}/roles` | Donner ou retirer un rôle d’équipe (admin, finance, support, moderation) |
 | GET | `/v1/admin/shops` | Rechercher des boutiques |
 | POST | `/v1/admin/shops/{id}/suspend` | Suspendre une boutique : retirée de la marketplace |

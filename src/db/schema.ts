@@ -9,6 +9,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   index,
   doublePrecision,
   integer,
@@ -46,6 +47,8 @@ export const users = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     phone: text('phone').notNull().unique(),
+    /** Adresse e-mail vérifiée par un code : c'est là qu'arrivent les codes de connexion */
+    email: text('email').unique(),
     fullName: text('full_name'),
     accountType: text('account_type').notNull().default('client'),
     status: text('status').notNull().default('active'),
@@ -66,6 +69,7 @@ export const users = pgTable(
     check('users_status_chk', inList(t.status, ['active', 'suspended'])),
     check('users_account_type_chk', inList(t.accountType, ACCOUNT_TYPES)),
     check('users_billing_ifu_chk', sql`${t.billingIfu} is null or ${t.billingIfu} ~ '^[0-9]{13}$'`),
+    check('users_email_lower_chk', sql`${t.email} is null or ${t.email} = lower(${t.email})`),
   ],
 );
 
@@ -85,6 +89,8 @@ export const otpChallenges = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     phone: text('phone').notNull(),
+    /** Adresse à laquelle le code a été envoyé */
+    email: text('email'),
     codeHash: text('code_hash').notNull(),
     expiresAt: ts('expires_at').notNull(),
     attempts: integer('attempts').notNull().default(0),
@@ -92,7 +98,7 @@ export const otpChallenges = pgTable(
     ip: text('ip'),
     createdAt: createdAt(),
   },
-  (t) => [index('otp_phone_created_idx').on(t.phone, t.createdAt)],
+  (t) => [index('otp_phone_created_idx').on(t.phone, t.createdAt), index('otp_email_created_idx').on(t.email, t.createdAt)],
 );
 
 export const refreshTokens = pgTable(
@@ -179,6 +185,15 @@ export const files = pgTable(
   },
   (t) => [check('files_visibility_chk', inList(t.visibility, ['public', 'private']))],
 );
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+/** Contenu des fichiers quand STORAGE_DRIVER=database (hébergeurs sans disque durable, comme Render) : sauvegardé avec la base. */
+export const fileBlobs = pgTable('file_blobs', {
+  storageKey: text('storage_key').primaryKey(),
+  body: bytea('body').notNull(),
+  createdAt: createdAt(),
+});
 
 /* ---------- Boutiques ---------- */
 export const shops = pgTable(

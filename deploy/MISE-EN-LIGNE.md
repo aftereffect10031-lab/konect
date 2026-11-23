@@ -24,7 +24,7 @@ Le serveur garde aussi la base de données et les fichiers (photos des produits,
    - valeur : l'adresse IP du serveur.
 
    La prise en compte peut demander jusqu'à une heure.
-3. **Un compte Twilio** avec du crédit : les codes de connexion partent par SMS. Faites enregistrer un nom d'expéditeur (par exemple `KONECT`) pour le Bénin. Notez l'identifiant du compte (`AC…`) et le jeton (Auth Token).
+3. **Un compte Brevo** (brevo.com, offre gratuite pour commencer) : les codes de connexion partent par e-mail. Vérifiez-y votre adresse d'expédition, par exemple `connexion@votre-domaine` (Senders, domains), et créez une clé d'API (SMTP & API > API Keys, elle commence par `xkeysib-`). Sans Brevo, vous pourrez quand même vous connecter comme administrateur et le régler plus tard dans la console.
 4. Pour plus tard, dans la console : un **compte FedaPay** (clés « live »). Pour verser l'argent aux boutiques, aux livreurs et aux clients, demandez aussi l'activation des versements à support@fedapay.com.
 
 ## Installation, en trois étapes
@@ -40,7 +40,7 @@ cd /opt/konect
 sudo bash deploy/installer.sh
 ```
 
-Le script vous demande trois choses : le nom de domaine, le numéro du premier administrateur, et les informations Twilio. Il propose aussi de construire l'application Android (répondez oui). Il fait ensuite le reste, en 5 à 15 minutes :
+Le script vous demande : le nom de domaine, le numéro et l'adresse e-mail du premier administrateur, puis la clé Brevo et l'adresse d'expédition (facultatives). Il propose aussi de construire l'application Android (répondez oui). Il fait ensuite le reste, en 5 à 15 minutes :
 - installer Docker ;
 - créer les secrets ;
 - construire l'application Android et sa clé de signature ;
@@ -48,7 +48,7 @@ Le script vous demande trois choses : le nom de domaine, le numéro du premier a
 - donner le rôle d'administrateur à votre numéro ;
 - programmer une sauvegarde chaque nuit.
 
-**3. Sur un ordinateur, ouvrez `https://votre-domaine/console`** et connectez-vous avec le numéro administrateur (code reçu par SMS). La console vous fait activer la **double vérification** : installez Google Authenticator (ou Microsoft Authenticator, 2FAS…) sur votre téléphone et scannez le code affiché.
+**3. Sur un ordinateur, ouvrez `https://votre-domaine/console`** et connectez-vous avec le numéro administrateur : le code arrive par e-mail (sans Brevo, l'installation vous indique la commande qui l'affiche). La console vous fait activer la **double vérification** : installez Google Authenticator (ou Microsoft Authenticator, 2FAS…) sur votre téléphone et scannez le code affiché.
 
 ## Réglages à faire dans la console
 
@@ -82,7 +82,7 @@ L'icône KÓNÉCT apparaît avec les autres applications. Sur Android, vous pouv
 
 ## Le fichier secret
 
-`deploy/.env` contient les secrets du serveur et le jeton Twilio. Il est créé par l'installation et lisible seulement par l'administrateur du serveur.
+`deploy/.env` contient les secrets du serveur et la clé Brevo. Il est créé par l'installation et lisible seulement par l'administrateur du serveur.
 - Gardez-en une copie à l'abri (clé USB, coffre de mots de passe).
 - Ne le partagez jamais.
 

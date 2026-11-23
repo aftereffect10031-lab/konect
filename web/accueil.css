@@ -147,3 +147,23 @@ h2 { font-size: clamp(30px, 3.8vw, 46px); font-weight: 780; letter-spacing: -0.0
   section { padding: 64px 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+
+/* Installer l'application : la section la plus directe de la page, sur le rouge vin de la marque. */
+.get { background: var(--wine); color: #fff; padding: 76px 0; scroll-margin-top: 64px; }
+.get-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 56px; align-items: center; }
+.get h2 { color: #fff; max-width: 18ch; margin: 0 0 12px; }
+.get-lead { color: rgba(255, 255, 255, 0.82); font-size: 18px; max-width: 54ch; margin: 0 0 30px; }
+.os { padding: 20px 0; border-top: 1px solid rgba(255, 255, 255, 0.18); }
+.os h3 { margin: 0 0 12px; font-size: 18px; color: #fff; }
+.get-btns { display: flex; gap: 12px; flex-wrap: wrap; }
+.get .btn.ghost { color: #fff; }
+.os-note { margin: 12px 0 0; color: rgba(255, 255, 255, 0.82); font-size: 15px; max-width: 58ch; }
+.ios-steps { margin: 0; padding-left: 22px; color: rgba(255, 255, 255, 0.9); line-height: 1.7; }
+.get-open { margin: 18px 0 0; }
+.get-open a { color: var(--rose); font-weight: 650; }
+.os.here h3::after { content: ' · votre téléphone'; font-weight: 500; color: var(--rose); }
+.scan { margin: 0; width: 260px; padding: 22px; border-radius: 26px; background: #fff; color: var(--ink, #231619); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6); }
+.scan-qr svg { display: block; width: 100%; height: auto; }
+.scan figcaption { margin-top: 14px; font-size: 15px; line-height: 1.45; }
+@media (max-width: 860px) { .get-grid { grid-template-columns: 1fr; } .scan { justify-self: start; } }
+button.btn { border: 0; font: inherit; font-weight: 720; cursor: pointer; }

@@ -26,7 +26,7 @@
     <table>
       <thead><tr><th>Données</th><th>Pourquoi</th><th>Base</th></tr></thead>
       <tbody>
-        <tr><td>Numéro de téléphone, nom, profil choisi</td><td>Ouvrir et sécuriser votre compte (code SMS), vous identifier auprès des boutiques et des livreurs</td><td>Contrat</td></tr>
+        <tr><td>Numéro de téléphone, adresse e-mail, nom, profil choisi</td><td>Ouvrir et sécuriser votre compte (code de connexion envoyé par e-mail), vous identifier auprès des boutiques et des livreurs, payer et rembourser par Mobile Money</td><td>Contrat</td></tr>
         <tr><td>Adresses de livraison et leur position sur la carte</td><td>Calculer le prix de la course et livrer</td><td>Contrat</td></tr>
         <tr><td>Commandes, paiements, solde du portefeuille, retraits</td><td>Exécuter les ventes, garder l’argent jusqu’à la remise, rembourser, tenir la comptabilité</td><td>Contrat, obligation légale</td></tr>
         <tr><td>Factures (nom ou entreprise, IFU si vous le donnez)</td><td>Établir les factures, les faire certifier par la DGI quand la boutique utilise l’e-MECeF</td><td>Obligation légale</td></tr>
@@ -43,7 +43,7 @@
     <ul>
       <li><b>La boutique et le livreur de votre commande</b> : votre nom, votre téléphone et l’adresse de livraison, le temps de la commande.</li>
       <li><b>FedaPay</b> (paiements Mobile Money et versements) : montant, numéro, référence de la transaction.</li>
-      <li><b>Le prestataire d’envoi de SMS</b> (Twilio) : votre numéro et le texte du message (code de connexion, invitation).</li>
+      <li><b>Le service d’envoi d’e-mails</b> (Brevo) : votre adresse e-mail et le texte du message (code de connexion, invitation d’équipe).</li>
       <li><b>La DGI</b>, par l’e-MECeF, pour les factures normalisées des boutiques qui l’utilisent : contenu de la facture, nom et contact de l’acheteur, IFU si vous l’avez donné.</li>
       <li><b>L’hébergeur du service</b> : <span data-l="hostName" data-ph="[hébergeur]"></span>, qui conserve les données pour notre compte.</li>
       <li><b>Les services de notification</b> de votre navigateur ou de votre téléphone, si vous activez les notifications.</li>
@@ -56,7 +56,7 @@
     <table>
       <thead><tr><th>Données</th><th>Durée</th></tr></thead>
       <tbody>
-        <tr><td>Codes de connexion envoyés par SMS</td><td>30 jours, puis effacement automatique</td></tr>
+        <tr><td>Codes de connexion envoyés par e-mail</td><td>30 jours, puis effacement automatique</td></tr>
         <tr><td>Sessions expirées</td><td>30 jours après expiration</td></tr>
         <tr><td>Dernière position d’un livreur qui ne la partage plus</td><td>30 jours</td></tr>
         <tr><td>Trajets des livraisons</td><td>6 mois</td></tr>

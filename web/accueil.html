@@ -19,7 +19,7 @@
   <header class="bar">
     <a class="logo" href="#" aria-label="KÓNÉCT, accueil"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M168 128v256M168 268l152-140M214 226l122 158" fill="none" stroke="currentColor" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/><circle cx="372" cy="140" r="26" fill="#e9b7c2"/></svg><span>KÓNÉCT</span></a>
     <nav aria-label="Sections"><a href="#parcours">Comment ça marche</a><a href="#pour-qui">Pour qui</a><a href="#protection">Vos garanties</a><a href="#questions">Questions</a></nav>
-    <a class="btn small" href="index.html">Ouvrir l’application</a>
+    <a class="btn small" href="#telecharger">Installer l’application</a>
   </header>
 
   <main id="contenu">
@@ -34,8 +34,8 @@
       <div class="hero-text">
         <h1>Achetez près de chez vous. Faites-vous livrer, ou passez prendre.</h1>
         <p class="lead">KÓNÉCT relie les boutiques du Bénin, leurs clients et des livreurs vérifiés. Vous payez une fois : l’argent reste bloqué, et la boutique n’est payée que lorsque vous avez votre colis en main.</p>
-        <div class="ctas"><a class="btn" href="index.html">Ouvrir l’application</a><a class="btn ghost" href="index.html#/bienvenue">Vendre ou livrer avec KÓNÉCT</a></div>
-        <p class="fine">Sur Android et iPhone, l’application s’installe depuis le navigateur, avec son icône sur l’écran d’accueil.</p>
+        <div class="ctas"><a class="btn" href="#telecharger">Installer l’application</a><a class="btn ghost" href="#pour-qui">Vendre ou livrer avec KÓNÉCT</a></div>
+        <p class="fine">Une application pour téléphone, Android et iPhone. Elle s’installe depuis cette page, sans passer par une boutique d’applications.</p>
       </div>
       <figure class="phone" aria-label="Écran de remise : le client montre son code QR au livreur">
         <div class="screen">
@@ -108,11 +108,27 @@
       </div>
     </section>
 
-    <section class="end">
-      <div class="wrap">
-        <h2>Prêt à commander, vendre ou livrer ?</h2>
-        <div class="end-btns"><a class="btn light" href="index.html">Ouvrir l’application</a><a class="btn ghost" href="/android" data-apk hidden download>Télécharger pour Android</a></div>
-        <p class="end-note" data-apk hidden>Sur Android, autorisez l’installation depuis votre navigateur quand le téléphone le demande. Sur iPhone, ouvrez l’application dans Safari puis « Sur l’écran d’accueil ».</p>
+    <section id="telecharger" class="get" aria-labelledby="t-get">
+      <div class="wrap get-grid">
+        <div class="get-text">
+          <h2 id="t-get">Installez KÓNÉCT sur votre téléphone</h2>
+          <p class="get-lead">C’est une application pour téléphone. Elle s’installe en quelques secondes depuis cette page et prend peu de place.</p>
+          <div class="os" data-os="android">
+            <h3>Android</h3>
+            <div class="get-btns"><button type="button" class="btn light" data-install>Installer l’application</button><a class="btn ghost" href="/android" data-apk hidden download>Télécharger le fichier Android</a></div>
+            <p class="os-note" data-install-help hidden>Votre navigateur ne propose pas l’installation directe : ouvrez son menu <b>⋮</b> puis « Installer l’application » ou « Ajouter à l’écran d’accueil ». Avec le fichier Android, autorisez l’installation depuis le navigateur quand le téléphone le demande.</p>
+            <p class="os-note" data-installed hidden>KÓNÉCT est installée : retrouvez son icône sur votre écran d’accueil.</p>
+          </div>
+          <div class="os" data-os="ios">
+            <h3>iPhone</h3>
+            <ol class="ios-steps"><li>Ouvrez cette page dans <b>Safari</b>.</li><li>Touchez <b>Partager</b>, le carré avec une flèche vers le haut.</li><li>Choisissez <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li></ol>
+          </div>
+          <p class="get-open"><a href="index.html">Déjà installée ? Ouvrir KÓNÉCT</a></p>
+        </div>
+        <figure class="scan" data-desktop hidden>
+          <div class="scan-qr" id="get-qr" role="img" aria-label="Code QR de cette page"></div>
+          <figcaption><b>Vous êtes sur un ordinateur ?</b> Scannez ce code avec l’appareil photo de votre téléphone pour installer KÓNÉCT.</figcaption>
+        </figure>
       </div>
     </section>
   </main>

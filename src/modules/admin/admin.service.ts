@@ -19,6 +19,7 @@ import { AuthUser } from '../../common/auth/decorators';
 import { STAFF_ROLES } from '../../common/auth/permissions';
 import { Errors, requireReason } from '../../common/errors';
 import { formatBeninPhone } from '../../common/phone';
+import { normalizeEmail } from '../auth/mail';
 import { decodeCursor, encodeCursor, likePattern, pageLimit } from '../../common/util';
 import { DOC_LABELS, SubjectType, VerificationService } from '../../common/verification.service';
 import { AuthService } from '../auth/auth.service';
@@ -158,7 +159,7 @@ export class AdminService {
       .from(users)
       .where(
         and(
-          q.q ? or(ilike(users.fullName, likePattern(q.q)), ilike(users.phone, likePattern(q.q.replace(/\s/g, '')))) : undefined,
+          q.q ? or(ilike(users.fullName, likePattern(q.q)), ilike(users.phone, likePattern(q.q.replace(/\s/g, ''))), ilike(users.email, likePattern(q.q.trim()))) : undefined,
           q.status ? eq(users.status, q.status) : undefined,
           q.role ? exists(this.db.select({ x: sql`1` }).from(userRoles).where(and(eq(userRoles.userId, users.id), eq(userRoles.role, q.role)))) : undefined,
           cursor ? or(lt(users.createdAt, new Date(cursor.t)), and(eq(users.createdAt, new Date(cursor.t)), lt(users.id, cursor.id))) : undefined,
@@ -173,6 +174,7 @@ export class AdminService {
       items: page.map((u) => ({
         id: u.id,
         phone: formatBeninPhone(u.phone),
+        email: u.email,
         fullName: u.fullName,
         accountType: u.accountType,
         status: u.status,
@@ -196,6 +198,7 @@ export class AdminService {
     return {
       id: u.id,
       phone: formatBeninPhone(u.phone),
+      email: u.email,
       fullName: u.fullName,
       accountType: u.accountType,
       status: u.status,
@@ -248,6 +251,22 @@ export class AdminService {
       }
       await this.audit.log({ actorId: actor.id, action: 'user.reactivated', targetType: 'user', targetId: userId, reason, ip }, tx);
       await this.notifications.notify({ userId, kind: 'account.reactivated', title: 'Compte réactivé', body: 'Votre compte KÓNÉCT est de nouveau actif.' }, tx);
+    });
+    return this.user(userId);
+  }
+
+  /** Changer l'adresse où arrivent les codes de connexion d'un compte (personne qui a perdu l'accès à son e-mail). */
+  async changeEmail(userId: string, rawEmail: string, rawReason: string, actor: AuthUser, ip: string | null) {
+    const reason = requireReason(rawReason);
+    const email = normalizeEmail(rawEmail);
+    if (!email) throw Errors.badRequest('EMAIL_INVALID', 'Adresse e-mail invalide.');
+    await this.db.transaction(async (tx) => {
+      const [u] = await tx.select({ id: users.id, email: users.email, deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId)).for('update');
+      if (!u || u.deletedAt) throw Errors.notFound('Compte');
+      const [other] = await tx.select({ id: users.id }).from(users).where(and(eq(users.email, email), sql`${users.id} <> ${userId}`));
+      if (other) throw Errors.conflict('EMAIL_TAKEN', 'Cette adresse est déjà liée à un autre compte.');
+      await tx.update(users).set({ email, updatedAt: new Date() }).where(eq(users.id, userId));
+      await this.audit.log({ actorId: actor.id, action: 'user.email_changed', targetType: 'user', targetId: userId, reason, ip, metadata: { from: u.email, to: email } }, tx);
     });
     return this.user(userId);
   }

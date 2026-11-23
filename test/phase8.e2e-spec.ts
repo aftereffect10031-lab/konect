@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { RetentionService } from '../src/common/retention';
-import { ConsoleSmsProvider } from '../src/modules/auth/sms';
+import { ensureFirstAdmin } from '../src/db/prepare';
+import { ConsoleMailProvider } from '../src/modules/auth/mail';
 import { InvoicesService, proRataCredit } from '../src/modules/invoices/invoices.service';
 import { DispatchService } from '../src/modules/orders/dispatch';
 import { WalletService } from '../src/modules/wallet/wallet.service';
 import { FakeFedaPay } from './fake-fedapay';
-import { createShop, e164, Session, setAccountType, startApp, TestContext } from './helpers';
+import { createShop, e164, emailFor, Session, setAccountType, startApp, TestContext } from './helpers';
 
 describe('Pages légales, suppression de compte, facturation entreprise, attribution des courses et finitions', () => {
   let fake: FakeFedaPay;
@@ -21,7 +22,7 @@ describe('Pages légales, suppression de compte, facturation entreprise, attribu
   const http = () => ctx.http();
 
   const signIn = async (local: string, acceptTerms: boolean) => {
-    await http().post('/v1/auth/otp/request').send({ phone: local }).expect(202);
+    await http().post('/v1/auth/otp/request').send({ phone: local, email: emailFor(local) }).expect(202);
     const res = await http()
       .post('/v1/auth/otp/verify')
       .send({ phone: local, code: ctx.lastCode(local), acceptTerms })
@@ -230,11 +231,14 @@ describe('Pages légales, suppression de compte, facturation entreprise, attribu
   });
 
   describe('équipe de la boutique', () => {
-    it('envoie un SMS d’invitation à un numéro sans compte', async () => {
+    it('envoie l’invitation par e-mail à un numéro sans compte, si l’adresse est donnée', async () => {
       const r = (await http().post(`/v1/shops/${shopId}/members`).set(owner.auth).send({ phone: '0197800050', role: 'sales' }).expect(201)).body;
-      expect(r).toMatchObject({ status: 'invited', smsSent: true });
-      const sms = [...ConsoleSmsProvider.outbox].reverse().find((m) => m.to === e164('0197800050'));
-      expect(sms?.message).toMatch(/Karité & Co vous invite.*https:\/\/konect\.example\/app\//);
+      expect(r).toMatchObject({ status: 'invited', emailSent: false });
+      const withMail = (await http().post(`/v1/shops/${shopId}/members`).set(owner.auth).send({ phone: '0197800053', role: 'sales', email: 'Koffi@Exemple.bj' }).expect(201)).body;
+      expect(withMail).toMatchObject({ status: 'invited', emailSent: true });
+      const mail = [...ConsoleMailProvider.outbox].reverse().find((m) => m.to === 'koffi@exemple.bj');
+      expect(mail?.subject).toBe('Karité & Co vous invite dans son équipe sur KÓNÉCT');
+      expect(mail?.text).toMatch(/\+229 01 97 80 00 53.*https:\/\/konect\.example\/app\//);
     });
 
     it('le propriétaire transmet la boutique à un membre actif et devient gérant', async () => {
@@ -299,7 +303,7 @@ describe('Pages légales, suppression de compte, facturation entreprise, attribu
   });
 
   describe('conservation des données', () => {
-    it('efface les codes SMS et les notifications arrivés au bout de leur durée de conservation', async () => {
+    it('efface les codes de connexion et les notifications arrivés au bout de leur durée de conservation', async () => {
       await ctx.query("update otp_challenges set created_at = now() - interval '40 days' where phone = $1", [e164('0197800003')]);
       await ctx.query("update notifications set created_at = now() - interval '400 days' where user_id = $1", [owner.userId]);
       const out = await ctx.app.get(RetentionService).purge();
@@ -342,5 +346,60 @@ describe('Adresses courtes et lien avec l’application Google Play', () => {
     await ctx.http().get('/app/cgu.html').expect(200);
     const links = (await ctx.http().get('/.well-known/assetlinks.json').expect(200)).body;
     expect(links[0].target).toEqual({ namespace: 'android_app', package_name: 'bj.konect.app', sha256_cert_fingerprints: ['AA:BB:CC'] });
+  });
+});
+
+describe('Hébergement sans disque durable (Render)', () => {
+  let ctx: TestContext;
+  beforeAll(async () => {
+    ctx = await startApp({ STORAGE_DRIVER: 'database', RENDER_EXTERNAL_URL: 'https://konect-essai.onrender.com' });
+  });
+  afterAll(async () => ctx?.close());
+
+  it('garde les photos dans la base et prend l’adresse Render tant qu’aucun domaine n’est donné', async () => {
+    const owner = await ctx.login('0197800090');
+    const shopId = await createShop(ctx, owner, 'Boutique Render', 'cadjehoun');
+    const p = await ctx
+      .http()
+      .post(`/v1/shops/${shopId}/products`)
+      .set(owner.auth)
+      .send({ name: 'Savon', categoryCode: 'beaute', price: 1000, variants: [{ label: '1 pain', stock: 5 }] })
+      .expect(201);
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4f30000000049454e44ae426082', 'hex');
+    const img = await ctx.http().post(`/v1/shops/${shopId}/products/${p.body.id}/images`).set(owner.auth).attach('file', png, { filename: 'savon.png', contentType: 'image/png' }).expect(201);
+    const [blob] = await ctx.query<{ n: number }>('select count(*)::int as n from file_blobs');
+    expect(blob.n).toBe(1);
+    const path = (img.body.url as string).replace(/^https?:\/\/[^/]+/, '');
+    const got = await ctx.http().get(path).buffer(true).expect(200);
+    expect(Buffer.compare(got.body as Buffer, png)).toBe(0);
+    expect(ctx.env.PUBLIC_API_URL).toBe('https://konect-essai.onrender.com');
+  });
+
+  it('nomme le premier administrateur au démarrage, une seule fois', async () => {
+    expect(await ensureFirstAdmin(ctx.env.DATABASE_URL, '', undefined)).toBe('skipped');
+    await expect(ensureFirstAdmin(ctx.env.DATABASE_URL, '12', emailFor('0197800091'))).rejects.toThrow(/FIRST_ADMIN_PHONE invalide/);
+    await expect(ensureFirstAdmin(ctx.env.DATABASE_URL, '0197800091', undefined)).rejects.toThrow(/FIRST_ADMIN_EMAIL/);
+    expect(await ensureFirstAdmin(ctx.env.DATABASE_URL, '01 97 80 00 91', emailFor('0197800091'))).toBe('granted');
+    expect(await ensureFirstAdmin(ctx.env.DATABASE_URL, '0197800092', emailFor('0197800092'))).toBe('exists');
+    const admin = await ctx.login('0197800091');
+    await ctx.http().get('/v1/admin/reports/summary').set(admin.auth).expect(200);
+  });
+});
+
+describe('Mise en place sans service d’e-mail (production)', () => {
+  let ctx: TestContext;
+  beforeAll(async () => {
+    ctx = await startApp({ NODE_ENV: 'production', EMAIL_PROVIDER: 'console', FIRST_ADMIN_PHONE: '01 97 80 00 95', FIRST_ADMIN_EMAIL: 'Admin@Exemple.bj' });
+  });
+  afterAll(async () => ctx?.close());
+
+  it('écrit le code du premier administrateur dans le journal et refuse les autres numéros', async () => {
+    const before = ConsoleMailProvider.outbox.length;
+    await ctx.http().post('/v1/auth/otp/request').send({ phone: '0197800095', email: 'admin@exemple.bj' }).expect(202);
+    const r = await ctx.http().post('/v1/auth/otp/request').send({ phone: '0197800096', email: emailFor('0197800096') }).expect(503);
+    expect(r.body.error.code).toBe('EMAIL_NOT_CONFIGURED');
+    // Rien n'est gardé en mémoire en production : le code n'est que dans le journal.
+    expect(ConsoleMailProvider.outbox.length).toBe(before);
+    expect(await ctx.query('select 1 from otp_challenges where phone = $1', [e164('0197800096')])).toHaveLength(0);
   });
 });

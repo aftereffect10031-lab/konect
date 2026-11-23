@@ -1,10 +1,20 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min } from 'class-validator';
 import { GLOBAL_ROLES } from '../../db/schema';
 import { STAFF_ROLES } from '../../common/auth/permissions';
 
 export class ReasonDto {
   /** Motif obligatoire, conservé dans le journal d'audit */
+  @IsString()
+  @Length(4, 500)
+  reason: string;
+}
+
+export class ChangeEmailDto {
+  /** Nouvelle adresse où recevoir les codes de connexion (personne qui a perdu l'accès à l'ancienne) */
+  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
+  email: string;
+
   @IsString()
   @Length(4, 500)
   reason: string;

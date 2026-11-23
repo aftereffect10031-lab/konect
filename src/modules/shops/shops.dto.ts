@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsEmail,
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
@@ -105,6 +106,11 @@ export class InviteMemberDto {
   /** manager, preparation, sales ou accounting */
   @IsIn(ASSIGNABLE_ROLES)
   role: string;
+
+  /** Facultatif : adresse e-mail de la personne, pour lui envoyer l'invitation (numéro encore sans compte) */
+  @IsOptional()
+  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
+  email?: string;
 }
 
 export class UpdateMemberDto {

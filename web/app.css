@@ -527,3 +527,16 @@ label.li { cursor: pointer; }
 .promo-sticker.small { padding: 5px 8px 4px; border-radius: 10px; }
 .promo-sticker.small b { font-size: 14px; }
 .promo-sticker.small span { font-size: 10px; }
+
+/* Ordinateur : l'application est réservée au téléphone. */
+body.desk { background: var(--deep, #3d0b17); }
+.desk-gate { min-height: 100vh; display: grid; place-items: center; padding: 32px 20px; background: radial-gradient(120% 90% at 85% 10%, #8a2a44 0%, transparent 55%), var(--deep, #3d0b17); }
+.desk-card { width: min(520px, 100%); padding: 40px 40px 34px; border-radius: 32px; background: #fff; color: var(--ink); box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.7); }
+.desk-logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--wine); }
+.desk-logo svg { width: 34px; height: 34px; padding: 6px; border-radius: 10px; background: var(--wine); color: #fff; }
+.desk-card h1 { font-size: 32px; line-height: 1.1; letter-spacing: -0.02em; margin: 26px 0 10px; color: var(--deep, #3d0b17); }
+.desk-card > p { margin: 0; color: var(--muted); line-height: 1.55; }
+.desk-qr { width: 220px; margin: 24px 0 14px; }
+.desk-qr svg { display: block; width: 100%; height: auto; }
+.desk-links { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 24px; }
+.desk-links .link { color: var(--wine); font-weight: 650; }

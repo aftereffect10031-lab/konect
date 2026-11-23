@@ -5,6 +5,12 @@ export class RequestOtpDto {
   @IsString()
   @Length(8, 25)
   phone: string;
+
+  /** Adresse e-mail où recevoir le code : obligatoire à la première connexion, ignorée ensuite (le code part à l'adresse du compte). */
+  @IsOptional()
+  @IsString()
+  @Length(3, 254)
+  email?: string;
 }
 
 export class VerifyOtpDto {
@@ -12,7 +18,7 @@ export class VerifyOtpDto {
   @Length(8, 25)
   phone: string;
 
-  /** Code reçu par SMS, 6 chiffres */
+  /** Code reçu par e-mail, 6 chiffres */
   @Matches(/^\d{6}$/, { message: 'Le code compte 6 chiffres.' })
   code: string;
 

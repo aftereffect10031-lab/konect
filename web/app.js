@@ -100,7 +100,10 @@ K.api = async function api(path, { method = 'GET', body, form, retry = true } = 
   try {
     res = await fetch(`/v1${path}`, { method, headers, body: form ?? (body !== undefined ? JSON.stringify(body) : undefined) });
   } catch {
-    throw Object.assign(new Error('Pas de connexion. Vérifiez votre réseau puis réessayez.'), { code: 'NETWORK' });
+    throw Object.assign(new Error(location.protocol === 'file:' ? 'Ouvrez KÓNÉCT depuis l’adresse du serveur (https://…/app/), pas depuis un fichier de l’ordinateur.' : 'Pas de connexion. Vérifiez votre réseau puis réessayez.'), { code: 'NETWORK' });
+  }
+  if (!res.ok && !(res.headers.get('content-type') || '').includes('json')) {
+    throw Object.assign(new Error(res.status === 404 || res.status === 405 ? 'Cette page n’est pas reliée au serveur KÓNÉCT : ouvrez l’adresse du service web (https://…/app/).' : `Le service ne répond pas (erreur ${res.status}). Réessayez dans une minute.`), { code: `HTTP_${res.status}`, status: res.status });
   }
   if (res.status === 401 && retry && K.session?.refreshToken && (await refresh())) return api(path, { method, body, form, retry: false });
   if (res.status === 401 && !path.startsWith('/auth')) { K.setSession(null); K.me = null; K.go('#/connexion'); }
@@ -506,6 +509,7 @@ const direction = (hash) => {
 };
 
 async function render() {
+  if (K.desktopGate) return;
   const my = ++seq;
   K.cleanup.splice(0).forEach((fn) => { try { fn(); } catch { /* rien */ } });
   const hash = location.hash || '#/';
@@ -581,6 +585,9 @@ K.route('/bienvenue', async (root) => {
 /* ---------- Inscription et connexion ---------- */
 K.route('/connexion', async (root) => {
   let phone = '';
+  let email = '';
+  let sentTo = '';
+  let needEmail = false;
   let accepted = false;
   let intent = K.store.get('konect.intent');
   const steps = (n) => `<div class="progress" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${i < n ? 'done' : i === n ? 'now' : ''}"></i>`).join('')}</div>`;
@@ -591,22 +598,34 @@ K.route('/connexion', async (root) => {
     root.querySelector('[data-act=role]')?.addEventListener('click', () => K.go('#/bienvenue'));
   };
   const step1 = () => {
-    shell(1, `<h1>${intent ? 'Votre numéro' : 'Connexion'}</h1><p class="muted">Nous vous envoyons un code par SMS. Pas de mot de passe à retenir.</p>
-      <form id="f1"><label class="f" for="ph">Numéro de téléphone</label><div class="phone"><span>+229</span><input class="i" id="ph" inputmode="tel" autocomplete="tel" placeholder="01 97 12 34 56" required></div>
+    shell(1, `<h1>${intent ? 'Votre numéro' : 'Connexion'}</h1><p class="muted">${needEmail ? 'Première connexion avec ce numéro : indiquez votre adresse e-mail. Le code y sera envoyé, aujourd’hui et à chaque connexion.' : 'Nous vous envoyons un code par e-mail. Pas de mot de passe à retenir.'}</p>
+      <form id="f1"><label class="f" for="ph">Numéro de téléphone</label><div class="phone"><span>+229</span><input class="i" id="ph" inputmode="tel" autocomplete="tel" placeholder="01 97 12 34 56" required value="${K.esc(phone)}"></div>
+      ${needEmail ? `<label class="f" for="em">Adresse e-mail</label><input class="i" id="em" type="email" inputmode="email" autocomplete="email" placeholder="vous@exemple.com" required value="${K.esc(email)}">` : ''}
       <label class="consent"><input type="checkbox" id="terms" required><span>J’accepte les <a href="cgu.html" target="_blank" rel="noopener">conditions d’utilisation</a> et la <a href="confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label>
       <button class="btn block" style="margin-top:18px">Recevoir le code</button></form>`);
     root.querySelector('[data-act=prev]').onclick = () => K.go('#/bienvenue');
     root.querySelector('#f1').onsubmit = (e) => {
       e.preventDefault();
       phone = root.querySelector('#ph').value;
+      email = root.querySelector('#em')?.value.trim() || '';
       accepted = root.querySelector('#terms').checked;
-      K.busy(e.submitter, async () => { await K.api('/auth/otp/request', { method: 'POST', body: { phone } }); step2(); });
+      K.busy(e.submitter, async () => {
+        try {
+          const r = await K.api('/auth/otp/request', { method: 'POST', body: { phone, ...(email && { email }) } });
+          sentTo = r.email || email;
+          step2();
+        } catch (err) {
+          // Premier passage avec ce numéro : on demande l'adresse où envoyer le code.
+          if (err.code === 'EMAIL_REQUIRED') { needEmail = true; step1(); root.querySelector('#terms').checked = accepted; root.querySelector('#em').focus(); return; }
+          throw err;
+        }
+      });
     };
   };
   const step2 = () => {
-    shell(2, `<h1>Entrez le code</h1><p class="muted">Envoyé au ${K.esc(phone)}. Il expire dans 5 minutes.</p>
+    shell(2, `<h1>Entrez le code</h1><p class="muted">Envoyé par e-mail à ${K.esc(sentTo)}. Il expire dans 5 minutes. Pensez à regarder dans les courriers indésirables.</p>
       <form id="f2"><input class="i code-input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required aria-label="Code à 6 chiffres">
-      <button class="btn block" style="margin-top:18px">Valider</button></form><button class="link" id="again" style="margin-top:16px">Changer de numéro</button>`);
+      <button class="btn block" style="margin-top:18px">Valider</button></form><button class="link" id="again" style="margin-top:16px">Changer de numéro ou renvoyer le code</button>`);
     root.querySelector('[data-act=prev]').onclick = step1;
     root.querySelector('#again').onclick = step1;
     root.querySelector('#f2').onsubmit = (e) => {
@@ -675,7 +694,7 @@ K.route('/compte', async (root) => {
   const initials = (me.fullName || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   root.innerHTML = K.layout({
     title: 'Compte',
-    body: `<div class="card glass profile"><div class="avatar">${K.esc(initials)}</div><div class="grow"><div class="name">${K.esc(me.fullName || 'Sans nom')}</div><div class="muted small">${K.esc(me.phone)}</div><span class="tag soft" style="margin-top:6px">${K.icon[K.PROFILES[me.accountType]?.icon || 'user']}${K.PROFILES[me.accountType]?.account || 'Compte'}</span></div><button class="btn sm quiet" data-act="name">Modifier</button></div>
+    body: `<div class="card glass profile"><div class="avatar">${K.esc(initials)}</div><div class="grow"><div class="name">${K.esc(me.fullName || 'Sans nom')}</div><div class="muted small">${K.esc(me.phone)}</div>${me.email ? `<div class="muted small">${K.esc(me.email)}</div>` : ''}<span class="tag soft" style="margin-top:6px">${K.icon[K.PROFILES[me.accountType]?.icon || 'user']}${K.PROFILES[me.accountType]?.account || 'Compte'}</span></div><button class="btn sm quiet" data-act="name">Modifier</button></div>
       ${me.status === 'suspended' ? `<div class="banner warn" style="margin-top:12px">Compte suspendu : ${K.esc(me.suspendedReason)}</div>` : ''}
       ${spaces.length > 1 ? `<div class="section"><div class="section-head"><h3>Mes espaces</h3></div><div class="list">${spaces
         .map((k) => `<a class="li" href="${K.HOME[k]}" data-space="${k}"><div class="grow"><div class="t">${K.esc(names[k][0])}</div><div class="s">${K.esc(names[k][1])}</div></div>${K.space() === k ? '<span class="tag soft">Ouvert</span>' : K.icon.chev}</a>`)
@@ -887,8 +906,37 @@ document.addEventListener('click', (e) => {
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); K.installPrompt = e; });
 if ('serviceWorker' in navigator) window.addEventListener('load', () => { try { navigator.serviceWorker.register('sw.js').catch(() => null); } catch { /* cadre sans service worker */ } });
 
+/** Téléphone ou tablette (y compris l'application Android) : KÓNÉCT est réservée au mobile. */
+K.isMobile = () => {
+  const ua = navigator.userAgent;
+  return /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || (matchMedia('(pointer: coarse)').matches && matchMedia('(max-width: 1100px)').matches);
+};
+
+/** Sur ordinateur : pas d'application, un code QR pour l'ouvrir sur le téléphone. L'équipe garde sa console. */
+K.showDesktopGate = async () => {
+  K.desktopGate = true;
+  const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}accueil.html#telecharger`;
+  document.body.classList.add('desk');
+  document.getElementById('root').innerHTML = `<main class="desk-gate">
+    <div class="desk-card">
+      <div class="desk-logo"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M168 128v256M168 268l152-140M214 226l122 158" fill="none" stroke="currentColor" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/><circle cx="372" cy="140" r="26" fill="#e9b7c2"/></svg>KÓNÉCT</div>
+      <h1>KÓNÉCT s’utilise sur téléphone</h1>
+      <p>Commander, vendre et livrer se fait depuis l’application mobile, sur Android et iPhone. Scannez ce code avec l’appareil photo de votre téléphone pour l’installer.</p>
+      <div class="desk-qr" id="desk-qr" role="img" aria-label="Code QR pour installer KÓNÉCT sur le téléphone"></div>
+      <p class="muted small">Ou ouvrez <b>${K.esc(location.host)}</b> dans le navigateur de votre téléphone.</p>
+      <div class="desk-links"><a class="btn" href="accueil.html#telecharger">Comment installer KÓNÉCT</a><a class="link" href="console.html">Espace équipe (console)</a></div>
+    </div>
+  </main>`;
+  try {
+    document.getElementById('desk-qr').innerHTML = await K.qr(url, 'Installer KÓNÉCT');
+  } catch {
+    /* sans QR, l'adresse reste affichée */
+  }
+};
+
 /** Ouverture de l'application : sans compte, le choix du profil ; avec un compte, l'espace de son profil. */
 K.start = async () => {
+  if (!K.isMobile()) return K.showDesktopGate();
   liquid();
   const h = location.hash;
   if (!h || h === '#' || h === '#/') {

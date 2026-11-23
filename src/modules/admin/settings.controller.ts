@@ -8,60 +8,54 @@ import { normalizeBeninPhone } from '../../common/phone';
 import { SettingsService } from '../../common/settings.service';
 import { CreateTariffDto, DelaysDto } from '../delivery/delivery.dto';
 import { DeliveryService } from '../delivery/delivery.module';
-import { SMS_SETTINGS_KEY, SmsService, SmsSettings, TWILIO_TOKEN_FIELD } from '../auth/sms';
-import { DepositListQuery, FedaPaySettingsDto, SmsSettingsDto, TestSmsDto, WalletSettingsDto } from '../wallet/wallet.dto';
+import { BREVO_KEY_FIELD, MAIL_SETTINGS_KEY, MailService, MailSettings, normalizeEmail } from '../auth/mail';
+import { DepositListQuery, FedaPaySettingsDto, MailSettingsDto, TestMailDto, WalletSettingsDto } from '../wallet/wallet.dto';
 import { WalletService } from '../wallet/wallet.service';
 
 @Injectable()
-export class SmsSettingsService {
+export class MailSettingsService {
   constructor(
     private readonly settings: SettingsService,
-    private readonly sms: SmsService,
+    private readonly mail: MailService,
     private readonly audit: AuditService,
   ) {}
 
-  async update(dto: SmsSettingsDto, actor: AuthUser, ip: string | null) {
+  async update(dto: MailSettingsDto, actor: AuthUser, ip: string | null) {
     const reason = requireReason(dto.reason);
-    let value: SmsSettings;
-    if (dto.provider === 'twilio') {
-      const current = await this.settings.get<SmsSettings>(SMS_SETTINGS_KEY);
-      const keepToken = current?.provider === 'twilio' && current.twilio?.accountSid === dto.twilioAccountSid ? (current.twilio?.authToken ?? null) : null;
-      if (!dto.twilioAuthToken && !keepToken) throw Errors.badRequest('TWILIO_TOKEN_REQUIRED', 'Saisissez le jeton d’authentification Twilio de ce compte.');
-      if (!dto.twilioFrom && !dto.twilioMessagingServiceSid) {
-        throw Errors.badRequest('TWILIO_SENDER_REQUIRED', 'Indiquez un nom d’expéditeur ou un service de messagerie Twilio.');
-      }
+    let value: MailSettings;
+    if (dto.provider === 'brevo') {
+      const current = await this.settings.get<MailSettings>(MAIL_SETTINGS_KEY);
+      const keepKey = current?.provider === 'brevo' ? (current.brevo?.apiKey ?? null) : null;
+      if (!dto.brevoApiKey && !keepKey) throw Errors.badRequest('BREVO_KEY_REQUIRED', 'Saisissez la clé d’API Brevo.');
       value = {
-        provider: 'twilio',
-        twilio: {
-          accountSid: dto.twilioAccountSid!,
-          authToken: dto.twilioAuthToken ? this.settings.seal(dto.twilioAuthToken, TWILIO_TOKEN_FIELD) : keepToken!,
-          from: dto.twilioFrom?.trim() || null,
-          messagingServiceSid: dto.twilioMessagingServiceSid || null,
-        },
+        provider: 'brevo',
+        brevo: { apiKey: dto.brevoApiKey ? this.settings.seal(dto.brevoApiKey.trim(), BREVO_KEY_FIELD) : keepKey! },
+        from: normalizeEmail(dto.from),
+        fromName: dto.fromName !== undefined ? dto.fromName.trim() || null : (current?.fromName ?? null),
       };
     } else {
       value = { provider: 'console' };
     }
     await this.audit.log({
       actorId: actor.id,
-      action: 'settings.sms_updated',
+      action: 'settings.email_updated',
       targetType: 'settings',
-      targetId: SMS_SETTINGS_KEY,
+      targetId: MAIL_SETTINGS_KEY,
       reason,
       ip,
-      metadata: { provider: dto.provider, accountSid: dto.twilioAccountSid ?? null, tokenChanged: Boolean(dto.twilioAuthToken), from: dto.twilioFrom ?? null },
+      metadata: { provider: dto.provider, from: dto.from ?? null, keyChanged: Boolean(dto.brevoApiKey) },
     });
-    await this.settings.set(SMS_SETTINGS_KEY, value, actor.id);
-    return this.sms.describe();
+    await this.settings.set(MAIL_SETTINGS_KEY, value, actor.id);
+    return this.mail.describe();
   }
 
-  async test(rawPhone: string, actor: AuthUser, ip: string | null) {
-    const phone = normalizeBeninPhone(rawPhone);
-    if (!phone) throw Errors.badRequest('PHONE_INVALID', 'Numéro invalide : 10 chiffres commençant par 01.');
-    const { provider } = await this.sms.resolve();
-    await this.sms.send(phone, 'KÓNÉCT : message de test envoyé depuis la console. Aucune action n’est nécessaire.');
-    await this.audit.log({ actorId: actor.id, action: 'settings.sms_tested', targetType: 'settings', targetId: SMS_SETTINGS_KEY, ip, metadata: { provider: provider.name } });
-    return { sent: true, provider: provider.name, realSms: provider.name !== 'console' };
+  async test(rawEmail: string, actor: AuthUser, ip: string | null) {
+    const email = normalizeEmail(rawEmail);
+    if (!email) throw Errors.badRequest('EMAIL_INVALID', 'Adresse e-mail invalide.');
+    const { provider } = await this.mail.resolve();
+    await this.mail.send({ to: email, subject: 'KÓNÉCT : e-mail de test', text: 'Message de test envoyé depuis la console KÓNÉCT. Aucune action n’est nécessaire.' });
+    await this.audit.log({ actorId: actor.id, action: 'settings.email_tested', targetType: 'settings', targetId: MAIL_SETTINGS_KEY, ip, metadata: { provider: provider.name } });
+    return { sent: true, provider: provider.name, realEmail: provider.name !== 'console' };
   }
 }
 
@@ -71,34 +65,34 @@ export class SmsSettingsService {
 @Controller('admin')
 export class AdminSettingsController {
   constructor(
-    private readonly sms: SmsService,
-    private readonly smsSettings: SmsSettingsService,
+    private readonly mail: MailService,
+    private readonly mailSettings: MailSettingsService,
     private readonly delivery: DeliveryService,
     private readonly wallet: WalletService,
   ) {}
 
-  /* ---------- SMS ---------- */
+  /* ---------- E-mails ---------- */
 
-  @Get('settings/sms')
+  @Get('settings/email')
   @RequirePermission('settings.manage')
-  @ApiOperation({ summary: 'Fournisseur SMS en service, sans secret' })
-  getSms() {
-    return this.sms.describe();
+  @ApiOperation({ summary: 'Service d’e-mail en place (codes de connexion), sans secret' })
+  getMail() {
+    return this.mail.describe();
   }
 
-  @Put('settings/sms')
+  @Put('settings/email')
   @RequirePermission('settings.manage')
-  @ApiOperation({ summary: 'Choisir le fournisseur SMS et enregistrer le compte Twilio ; le jeton est chiffré' })
-  putSms(@Body() dto: SmsSettingsDto, @CurrentUser() actor: AuthUser, @ClientIp() ip: string | null) {
-    return this.smsSettings.update(dto, actor, ip);
+  @ApiOperation({ summary: 'Choisir le service d’e-mail et enregistrer la clé Brevo ; la clé est chiffrée' })
+  putMail(@Body() dto: MailSettingsDto, @CurrentUser() actor: AuthUser, @ClientIp() ip: string | null) {
+    return this.mailSettings.update(dto, actor, ip);
   }
 
-  @Post('settings/sms/test')
+  @Post('settings/email/test')
   @HttpCode(200)
   @RequirePermission('settings.manage')
-  @ApiOperation({ summary: 'Envoyer un SMS de test' })
-  testSms(@Body() dto: TestSmsDto, @CurrentUser() actor: AuthUser, @ClientIp() ip: string | null) {
-    return this.smsSettings.test(dto.phone, actor, ip);
+  @ApiOperation({ summary: 'Envoyer un e-mail de test' })
+  testMail(@Body() dto: TestMailDto, @CurrentUser() actor: AuthUser, @ClientIp() ip: string | null) {
+    return this.mailSettings.test(dto.email, actor, ip);
   }
 
   /* ---------- Livraison ---------- */

@@ -64,6 +64,20 @@
       "when": 1795377191129,
       "tag": "0008_legal_dispatch_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795431259599,
+      "tag": "0009_stockage_en_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795432276331,
+      "tag": "0010_connexion_par_email",
+      "breakpoints": true
     }
   ]
 }

@@ -7,7 +7,7 @@ import { Client, Pool } from 'pg';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { Env, loadEnv } from '../src/config/env';
-import { ConsoleSmsProvider } from '../src/modules/auth/sms';
+import { ConsoleMailProvider } from '../src/modules/auth/mail';
 
 const TEMPLATE_DB = 'konect_test_template';
 
@@ -33,6 +33,8 @@ export interface TestContext {
 
 /** Numéro local « 0197000001 » vers la forme enregistrée. */
 export const e164 = (local: string) => `+229${local.replace(/\s/g, '')}`;
+/** Adresse e-mail des comptes de test : déduite du numéro. */
+export const emailFor = (local: string) => `u${local.replace(/\D/g, '')}@exemple.bj`;
 
 /**
  * Démarre l'application sur une base dédiée, clonée de la base modèle migrée.
@@ -75,14 +77,15 @@ export async function startApp(overrides: Record<string, string> = {}): Promise<
   pool.on('error', () => undefined);
 
   const http = () => request(app.getHttpServer());
-  const lastCode = (local: string) => {
-    const msg = [...ConsoleSmsProvider.outbox].reverse().find((m) => m.to === e164(local));
-    const code = msg?.message.match(/\b(\d{6})\b/)?.[1];
-    if (!code) throw new Error(`Aucun code envoyé à ${local}`);
+  const lastCode = (localOrEmail: string) => {
+    const to = localOrEmail.includes('@') ? localOrEmail : emailFor(localOrEmail);
+    const msg = [...ConsoleMailProvider.outbox].reverse().find((m) => m.to === to);
+    const code = msg?.text.match(/\b(\d{6})\b/)?.[1];
+    if (!code) throw new Error(`Aucun code envoyé à ${to}`);
     return code;
   };
   const login = async (local: string): Promise<Session> => {
-    await http().post('/v1/auth/otp/request').send({ phone: local }).expect(202);
+    await http().post('/v1/auth/otp/request').send({ phone: local, email: emailFor(local) }).expect(202);
     const res = await http().post('/v1/auth/otp/verify').send({ phone: local, code: lastCode(local), acceptTerms: true }).expect(200);
     return {
       accessToken: res.body.accessToken,

@@ -1,5 +1,5 @@
 /* Service worker KÓNÉCT : l'interface démarre même avec un réseau faible ; les données viennent toujours du serveur. */
-const CACHE = 'konect-shell-v5';
+const CACHE = 'konect-shell-v6';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'client.js', 'shop.js', 'driver.js', 'admin.js', 'start.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/qrcode.js', 'vendor/jsQR.js', 'fonts/bricolage.woff2', 'icons/icon-192.png', 'icons/badge-96.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

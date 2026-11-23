@@ -1,0 +1,59 @@
+# KÓNÉCT sur Render : un seul service web (le serveur, qui sert aussi la page d'accueil, l'application et la console)
+# et une base PostgreSQL. Render > New > Blueprint > ce dépôt : tout se crée d'un coup. Guide : deploy/RENDER.md
+#
+# Offres : « starter » pour le service et « basic-256mb » pour la base (payantes, toujours allumées).
+# Pour un simple essai, vous pouvez mettre « free » aux deux : le service s'endort après 15 minutes sans visite
+# (une minute pour se réveiller, tâches de fond arrêtées) et la base gratuite expire au bout de 30 jours.
+databases:
+  - name: konect-db
+    databaseName: konect
+    user: konect
+    plan: basic-256mb
+    region: frankfurt
+
+services:
+  - type: web
+    name: konect
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Migrations de la base et premier administrateur, puis démarrage.
+    dockerCommand: sh -c "node dist/db/prepare.js && node dist/main.js"
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: konect-db
+          property: connectionString
+      # Secrets créés par Render, jamais écrits dans le dépôt.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OTP_PEPPER
+        generateValue: true
+      - key: SETTINGS_ENCRYPTION_KEY
+        generateValue: true
+      - key: TRUST_PROXY
+        value: 'true'
+      # Les photos et pièces sont gardées dans la base : le disque de Render s'efface à chaque redémarrage.
+      - key: STORAGE_DRIVER
+        value: database
+      - key: MARKETPLACE_REQUIRES_VERIFICATION
+        value: 'true'
+      - key: LOG_LEVEL
+        value: info
+      # À saisir à la création : votre numéro et votre adresse e-mail (ce compte devient administrateur),
+      # puis Brevo pour envoyer les codes de connexion par e-mail. Laissez Brevo vide si vous ne l'avez pas encore :
+      # en attendant, votre code s'affiche dans Logs, sur Render, et les autres comptes ne peuvent pas se connecter.
+      - key: FIRST_ADMIN_PHONE
+        sync: false
+      - key: FIRST_ADMIN_EMAIL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      # Avec votre propre domaine, ajoutez ensuite PUBLIC_API_URL=https://votre-domaine (sinon l'adresse onrender.com sert).

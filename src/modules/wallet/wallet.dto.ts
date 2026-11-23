@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUrl, IsUUID, Length, Matches, Max, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUrl, IsUUID, Length, Matches, Max, Min, ValidateIf } from 'class-validator';
 
 export class CreateDepositDto {
   /** Montant en FCFA, nombre entier */
@@ -57,41 +57,33 @@ export class WalletSettingsDto {
   @IsString() @Length(4, 500) reason: string;
 }
 
-const TWILIO_SID = /^AC[0-9a-fA-F]{32}$/;
-const TWILIO_MG = /^MG[0-9a-fA-F]{32}$/;
 /** Nom d'expéditeur (1 à 11 caractères, au moins une lettre) ou numéro international. */
-const TWILIO_FROM = /^(\+[1-9]\d{6,14}|(?=.*[A-Za-z])[A-Za-z0-9 ]{1,11})$/;
 
-export class SmsSettingsDto {
-  /** console : aucun envoi (développement) ; twilio : envoi réel */
-  @IsIn(['console', 'twilio'])
-  provider: 'console' | 'twilio';
+export class MailSettingsDto {
+  /** console : aucun envoi (développement) ; brevo : envoi réel par l'API Brevo */
+  @IsIn(['console', 'brevo'])
+  provider: 'console' | 'brevo';
 
-  @ValidateIf((o) => o.provider === 'twilio')
-  @Matches(TWILIO_SID, { message: 'Identifiant de compte Twilio attendu : AC suivi de 32 caractères.' })
-  twilioAccountSid?: string;
+  /** Adresse d'expédition, vérifiée chez Brevo */
+  @ValidateIf((o) => o.provider === 'brevo')
+  @IsEmail({}, { message: 'Adresse d’expédition invalide.' })
+  from?: string;
 
-  /** Laisser vide pour garder le jeton enregistré */
   @IsOptional()
   @IsString()
-  @Length(16, 128)
-  twilioAuthToken?: string;
+  @Length(1, 60)
+  fromName?: string;
 
-  /** Nom d'expéditeur enregistré, par exemple KONECT, ou numéro +XXXXXXXX */
+  /** Clé d'API Brevo (xkeysib-…) ; laisser vide pour garder la clé enregistrée */
   @IsOptional()
-  @Matches(TWILIO_FROM, { message: 'Expéditeur : nom de 11 caractères au plus avec au moins une lettre, ou numéro au format +XXXXXXXX.' })
-  twilioFrom?: string;
-
-  /** Service de messagerie Twilio (MG…), à la place de l'expéditeur */
-  @IsOptional()
-  @Matches(TWILIO_MG, { message: 'Service de messagerie attendu : MG suivi de 32 caractères.' })
-  twilioMessagingServiceSid?: string;
+  @IsString()
+  @Length(20, 200)
+  brevoApiKey?: string;
 
   @IsString() @Length(4, 500) reason: string;
 }
 
-export class TestSmsDto {
-  @IsString()
-  @Length(8, 25)
-  phone: string;
+export class TestMailDto {
+  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
+  email: string;
 }

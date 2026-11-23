@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { ENV, Env } from '../config/env';
 import { DB, Db, Exec } from '../db/db.module';
-import { files } from '../db/schema';
+import { fileBlobs, files } from '../db/schema';
 import { AppError, Errors } from './errors';
 
 export abstract class StorageDriver {
@@ -33,6 +33,24 @@ export class LocalStorageDriver extends StorageDriver {
   }
   async read(key: string) {
     return readFile(this.path(key));
+  }
+}
+
+/**
+ * Dans la base PostgreSQL elle-même : pour les hébergeurs dont le disque s'efface à chaque redémarrage (Render…).
+ * Rien d'autre à louer ni à régler, et les photos sont dans les sauvegardes de la base.
+ */
+export class DatabaseStorageDriver extends StorageDriver {
+  constructor(private readonly db: Db) {
+    super();
+  }
+  async put(key: string, body: Buffer) {
+    await this.db.insert(fileBlobs).values({ storageKey: key, body }).onConflictDoUpdate({ target: fileBlobs.storageKey, set: { body } });
+  }
+  async read(key: string) {
+    const [row] = await this.db.select({ body: fileBlobs.body }).from(fileBlobs).where(eq(fileBlobs.storageKey, key)).limit(1);
+    if (!row) throw new Error('Contenu du fichier introuvable');
+    return Buffer.from(row.body);
   }
 }
 
@@ -125,6 +143,8 @@ export class FilesService {
   }
 }
 
-export function storageFactory(env: Env): StorageDriver {
-  return env.STORAGE_DRIVER === 's3' ? new S3StorageDriver(env) : new LocalStorageDriver(env.STORAGE_LOCAL_DIR);
+export function storageFactory(env: Env, db: Db): StorageDriver {
+  if (env.STORAGE_DRIVER === 's3') return new S3StorageDriver(env);
+  if (env.STORAGE_DRIVER === 'database') return new DatabaseStorageDriver(db);
+  return new LocalStorageDriver(env.STORAGE_LOCAL_DIR);
 }

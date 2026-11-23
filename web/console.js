@@ -36,7 +36,14 @@
     try {
       res = await fetch(`/v1${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
     } catch {
-      throw new Error('Pas de connexion au serveur.');
+      throw new Error(location.protocol === 'file:'
+        ? 'Cette page est ouverte depuis un fichier de l’ordinateur : ouvrez-la depuis l’adresse du serveur KÓNÉCT, par exemple https://votre-service.onrender.com/console.'
+        : 'Pas de connexion au serveur KÓNÉCT. S’il vient d’être mis en ligne ou s’il était en veille, attendez une minute puis réessayez.');
+    }
+    if (!res.ok && !(res.headers.get('content-type') || '').includes('json')) {
+      throw new Error(res.status === 404 || res.status === 405
+        ? 'Cette page n’est pas servie par le serveur KÓNÉCT (site statique ou mauvaise adresse) : ouvrez l’adresse du service web, par exemple https://votre-service.onrender.com/console.'
+        : `Le serveur KÓNÉCT ne répond pas correctement (erreur ${res.status}). S’il démarre, attendez une minute ; sinon, consultez son journal chez l’hébergeur.`);
     }
     if (res.status === 401 && retry && session?.refreshToken && (await refresh())) return api(path, { method, body, retry: false });
     if (res.status === 401 && !path.startsWith('/auth')) { setSession(null); boot(); throw new Error('Session expirée.'); }
@@ -167,17 +174,30 @@
 
   function loginView() {
     let phone = '';
+    let email = '';
+    let sentTo = '';
+    let needEmail = false;
     const step1 = () => {
-      const f = gate(`<form id="g1"><h2>Connexion</h2><p class="muted">Votre numéro d’équipe ; un code arrive par SMS.</p><label class="f" for="ph">Téléphone</label><input class="i" id="ph" inputmode="tel" autocomplete="tel" placeholder="01 97 12 34 56" required value="${esc(phone)}"><button class="btn">Recevoir le code</button></form>`);
+      const f = gate(`<form id="g1"><h2>Connexion</h2><p class="muted">${needEmail ? 'Première connexion avec ce numéro : indiquez votre adresse e-mail, le code y sera envoyé.' : 'Votre numéro d’équipe ; un code arrive par e-mail.'}</p><label class="f" for="ph">Téléphone</label><input class="i" id="ph" inputmode="tel" autocomplete="tel" placeholder="01 97 12 34 56" required value="${esc(phone)}">${needEmail ? `<label class="f" for="em">Adresse e-mail</label><input class="i" id="em" type="email" autocomplete="email" required value="${esc(email)}">` : ''}<button class="btn">Recevoir le code</button></form>`);
       f.querySelector('#g1').onsubmit = (e) => {
         e.preventDefault();
         phone = f.querySelector('#ph').value.trim();
-        busy(e.submitter, async () => { await api('/auth/otp/request', { method: 'POST', body: { phone } }); step2(); });
+        email = f.querySelector('#em')?.value.trim() || '';
+        busy(e.submitter, async () => {
+          try {
+            const r = await api('/auth/otp/request', { method: 'POST', body: { phone, ...(email && { email }) } });
+            sentTo = r.email || email;
+            step2();
+          } catch (err) {
+            if (err.code === 'EMAIL_REQUIRED') { needEmail = true; step1(); f.ownerDocument.querySelector('#em')?.focus(); return; }
+            throw err;
+          }
+        });
       };
-      f.querySelector('#ph').focus();
+      f.querySelector(needEmail ? '#em' : '#ph').focus();
     };
     const step2 = () => {
-      const f = gate(`<form id="g2"><h2>Code reçu par SMS</h2><p class="muted">Envoyé au ${esc(phone)}.</p><input class="i code-input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="······"><button class="btn">Se connecter</button><button type="button" class="btn ghost" data-back>Changer de numéro</button></form>`);
+      const f = gate(`<form id="g2"><h2>Code reçu par e-mail</h2><p class="muted">Envoyé à ${esc(sentTo)}. Regardez aussi dans les courriers indésirables.</p><input class="i code-input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="······"><button class="btn">Se connecter</button><button type="button" class="btn ghost" data-back>Changer de numéro</button></form>`);
       f.querySelector('[data-back]').onclick = step1;
       f.querySelector('#g2').onsubmit = (e) => {
         e.preventDefault();
@@ -578,21 +598,29 @@
     const st = qs().get('etat') || '';
     const r = await api(`/admin/users?limit=100${q ? `&q=${encodeURIComponent(q)}` : ''}${st ? `&status=${st}` : ''}`);
     const types = { client: 'Client', seller: 'Vendeur', driver: 'Livreur' };
-    main.innerHTML = `${head('Comptes', '', `<input class="i search" data-search placeholder="Nom ou téléphone" value="${esc(q)}" aria-label="Rechercher">${seg('etat', [['', 'Tous'], ['suspended', 'Suspendus']], st)}`)}
+    main.innerHTML = `${head('Comptes', '', `<input class="i search" data-search placeholder="Nom, téléphone ou e-mail" value="${esc(q)}" aria-label="Rechercher">${seg('etat', [['', 'Tous'], ['suspended', 'Suspendus']], st)}`)}
       <div class="panel">${table(
         [
-          { h: 'Compte', v: (u) => `<b>${esc(u.fullName || 'Sans nom')}</b><span class="sub">${esc(u.phone)}</span>` },
+          { h: 'Compte', v: (u) => `<b>${esc(u.fullName || 'Sans nom')}</b><span class="sub">${esc(u.phone)}${u.email ? ` · ${esc(u.email)}` : ''}</span>` },
           { h: 'Profil', v: (u) => esc(types[u.accountType] || u.accountType) },
           { h: 'Rôles d’équipe', v: (u) => u.roles.filter((x) => !['client', 'driver'].includes(x)).map((x) => pill(x, 'wine')).join(' ') || '<span class="muted">—</span>' },
           { h: 'Inscrit', v: (u) => day(u.createdAt) },
           { h: 'État', v: (u) => (u.status === 'suspended' ? `${pill('Suspendu', 'bad')}<span class="sub">${esc(u.suspendedReason || '')}</span>` : pill('Actif', 'ok')) },
-          { h: '', acts: true, v: (u) => (u.id === me.id ? '' : u.status === 'suspended' ? `<button class="btn sm" data-react="${u.id}">Réactiver</button>` : `<button class="btn danger sm" data-susp="${u.id}">Suspendre</button>`) },
+          { h: '', acts: true, v: (u) => `<button class="btn ghost sm" data-mail="${u.id}" data-cur="${esc(u.email || '')}">E-mail</button>${u.id === me.id ? '' : u.status === 'suspended' ? `<button class="btn sm" data-react="${u.id}">Réactiver</button>` : `<button class="btn danger sm" data-susp="${u.id}">Suspendre</button>`}` },
         ],
         r.items,
       )}</div>`;
     bindTools(main);
     main.querySelectorAll('[data-susp]').forEach((b) => (b.onclick = async () => { const x = await reason('Suspendre ce compte', 'La personne est déconnectée et ne peut plus agir.', 'Suspendre', true); if (x) busy(b, async () => { await api(`/admin/users/${b.dataset.susp}/suspend`, { method: 'POST', body: { reason: x } }); toast('Compte suspendu.'); render(); }); }));
     main.querySelectorAll('[data-react]').forEach((b) => (b.onclick = async () => { const x = await reason('Réactiver ce compte'); if (x) busy(b, async () => { await api(`/admin/users/${b.dataset.react}/reactivate`, { method: 'POST', body: { reason: x } }); toast('Compte réactivé.'); render(); }); }));
+    // Personne qui a perdu l'accès à son adresse : les codes de connexion partiront à la nouvelle.
+    main.querySelectorAll('[data-mail]').forEach((b) => (b.onclick = async () => {
+      const v = await modal('Changer l’adresse e-mail', `Les codes de connexion partiront à la nouvelle adresse${b.dataset.cur ? ` (actuelle : ${esc(b.dataset.cur)})` : ''}. Vérifiez d’abord l’identité de la personne.`, [
+        { name: 'email', label: 'Nouvelle adresse', type: 'email', placeholder: 'vous@exemple.com' },
+        { name: 'reason', label: 'Motif', type: 'textarea', placeholder: 'Pourquoi ce changement ?' },
+      ], { ok: 'Changer' });
+      if (v?.email && v?.reason) busy(b, async () => { await api(`/admin/users/${b.dataset.mail}/email`, { method: 'POST', body: { email: v.email.trim(), reason: v.reason.trim() } }); toast('Adresse changée.'); render(); });
+    }));
   };
 
   /* ---------- Équipe ---------- */
@@ -625,7 +653,7 @@
   /* ---------- Réglages ---------- */
   pages.reglages = async (main) => {
     const get = (p) => api(p).catch(() => null);
-    const [cr, dl, po, sms, fp, wl, tf, lg] = await Promise.all(['/admin/commission-rates', '/admin/settings/delays', '/admin/settings/payouts', '/admin/settings/sms', '/admin/settings/fedapay', '/admin/settings/wallet', '/admin/delivery/tariffs', '/legal'].map(get));
+    const [cr, dl, po, mail, fp, wl, tf, lg] = await Promise.all(['/admin/commission-rates', '/admin/settings/delays', '/admin/settings/payouts', '/admin/settings/email', '/admin/settings/fedapay', '/admin/settings/wallet', '/admin/delivery/tariffs', '/legal'].map(get));
     const tx = (name, label, value, ph = '') => `<label class="f" for="r-${name}">${label}</label><input class="i" id="r-${name}" name="${name}" value="${esc(value ?? '')}" placeholder="${esc(ph)}">`;
     const t = tf?.current ?? tf?.suggested;
     const n = (name, label, value, step = '1') => `<label class="f" for="r-${name}">${label}</label><input class="i" id="r-${name}" name="${name}" type="number" step="${step}" value="${esc(value ?? '')}">`;
@@ -642,11 +670,11 @@
           <label class="f" for="r-sk">Clé secrète</label><input class="i" id="r-sk" name="secretKey" type="password" autocomplete="off" placeholder="${esc(fp?.secretKey || 'sk_…')}">
           <label class="f" for="r-wh">Secret des notifications</label><input class="i" id="r-wh" name="webhookSecret" type="password" autocomplete="off" placeholder="${esc(fp?.webhookSecret || 'wh_…')}">
           <button class="btn" style="margin-top:14px">Enregistrer</button></div></form>
-        <form class="panel" id="sms"><h2>SMS (Twilio)</h2><div class="pad"><p class="muted" style="margin-top:0">En service : ${esc(sms?.provider || '?')}${sms?.sendsRealSms ? '' : ' (aucun SMS réel)'}.</p>
-          <label class="f" for="r-sid">Identifiant du compte</label><input class="i" id="r-sid" name="twilioAccountSid" value="${esc(sms?.twilio?.accountSid || '')}">
-          <label class="f" for="r-tok">Jeton</label><input class="i" id="r-tok" name="twilioAuthToken" type="password" autocomplete="off" placeholder="${esc(sms?.twilio?.authToken || 'Jeton Twilio')}">
-          <label class="f" for="r-from">Nom d’expéditeur</label><input class="i" id="r-from" name="twilioFrom" value="${esc(sms?.twilio?.from || '')}" placeholder="KONECT">
-          <button class="btn" style="margin-top:14px">Enregistrer</button></div></form>
+        <form class="panel" id="mail"><h2>E-mails (codes de connexion)</h2><div class="pad"><p class="muted" style="margin-top:0">${mail?.sendsRealEmail ? `En service : Brevo, depuis ${esc(mail.from || '?')}.` : '<b>Aucun e-mail réel</b> : seul le premier administrateur peut se connecter (code écrit dans le journal du serveur).'}</p>
+          <label class="f" for="r-bk">Clé d’API Brevo</label><input class="i" id="r-bk" name="brevoApiKey" type="password" autocomplete="off" placeholder="${esc(mail?.brevo?.apiKey || 'xkeysib-…')}">
+          <label class="f" for="r-mf">Adresse d’expédition (vérifiée chez Brevo)</label><input class="i" id="r-mf" name="from" type="email" value="${esc(mail?.from || '')}" placeholder="connexion@votre-domaine">
+          <label class="f" for="r-mn">Nom d’expéditeur</label><input class="i" id="r-mn" name="fromName" value="${esc(mail?.fromName || 'KÓNÉCT')}">
+          <div class="btns" style="margin-top:14px"><button class="btn">Enregistrer</button><button type="button" class="btn ghost" data-mailtest>Envoyer un e-mail de test</button></div></div></form>
         <form class="panel" id="lg"><h2>Mentions légales</h2><div class="pad"><p class="muted" style="margin-top:0">${lg?.complete ? 'Complètes : les pages légales les affichent.' : '<b>À compléter</b> : les pages légales affichent un avertissement tant que l’éditeur, l’adresse, le contact, le directeur de la publication et l’hébergeur manquent.'}</p>
           ${tx('companyName', 'Raison sociale', lg?.companyName, 'KONECT SARL')}${tx('legalForm', 'Forme juridique', lg?.legalForm, 'SARL, SA, entreprise individuelle…')}${tx('rccm', 'RCCM', lg?.rccm, 'RB/COT/…')}${tx('ifu', 'IFU (13 chiffres)', lg?.ifu)}${tx('address', 'Adresse du siège', lg?.address)}${tx('phone', 'Téléphone de contact', lg?.phone)}${tx('email', 'E-mail de contact', lg?.email)}${tx('director', 'Directeur ou directrice de la publication', lg?.director)}${tx('hostName', 'Hébergeur', lg?.hostName, 'Nom de l’hébergeur du serveur')}${tx('hostAddress', 'Adresse de l’hébergeur', lg?.hostAddress)}${tx('apdpReference', 'Récépissé APDP', lg?.apdpReference, 'Une fois la déclaration faite')}${tx('termsVersion', 'Version des conditions', lg?.termsVersion)}
           <p class="hint">Changer la version demande à chaque utilisateur d’accepter de nouveau les conditions.</p><button class="btn" style="margin-top:14px">Enregistrer</button></div></form>
@@ -666,7 +694,13 @@
     on('tf', (f, r) => api('/admin/delivery/tariffs', { method: 'POST', body: { ...nums(f, ['baseFee', 'includedKm', 'perKmFee', 'minFee', 'maxFee', 'roundingStep', 'roadFactor', 'maxDistanceKm']), reason: r } }));
     on('wl', (f, r) => api('/admin/settings/wallet', { method: 'PUT', body: { depositsEnabled: Boolean(f.get('depositsEnabled')), ...nums(f, ['minDeposit', 'maxDeposit', 'maxBalance']), reason: r } }));
     on('fp', (f, r) => api('/admin/settings/fedapay', { method: 'PUT', body: { environment: f.get('environment'), secretKey: f.get('secretKey') || undefined, webhookSecret: f.get('webhookSecret') || undefined, reason: r } }));
-    on('sms', (f, r) => api('/admin/settings/sms', { method: 'PUT', body: { provider: 'twilio', twilioAccountSid: f.get('twilioAccountSid'), twilioAuthToken: f.get('twilioAuthToken') || undefined, twilioFrom: f.get('twilioFrom') || undefined, reason: r } }));
+    on('mail', (f, r) => api('/admin/settings/email', { method: 'PUT', body: { provider: 'brevo', brevoApiKey: f.get('brevoApiKey') || undefined, from: String(f.get('from') || '').trim(), fromName: String(f.get('fromName') || '').trim(), reason: r } }));
+    main.querySelector('[data-mailtest]').onclick = (e) => busy(e.target, async () => {
+      const to = me?.email;
+      if (!to) return toast('Votre compte n’a pas d’adresse e-mail.', true);
+      await api('/admin/settings/email/test', { method: 'POST', body: { email: to } });
+      toast(`E-mail de test envoyé à ${to}.`);
+    });
   };
 
   /* ---------- Journal ---------- */
@@ -701,7 +735,7 @@
           <p class="muted small">Obligatoire : un membre qui ne l’a pas activée ne peut plus rien faire dans l’administration, ni ici ni dans l’application, tant qu’il ne l’a pas activée dans cette console.</p>
           <button class="btn ${p.required ? 'ghost' : ''}" data-policy="${p.required ? 'off' : 'on'}">${p.required ? 'Rendre facultative' : 'Rendre obligatoire pour toute l’équipe'}</button></div></div>` : ''}
         <div class="panel"><h2>Membres sans double vérification</h2><div class="pad">${team.filter((m) => !m.mfaEnabledAt).map((m) => `<div class="doc-row"><span>${esc(m.name || m.phone)}</span>${pill(m.roles.join(', '), 'wine')}</div>`).join('') || '<p class="muted" style="margin:0">Toute l’équipe l’a activée.</p>'}</div></div>
-        <div class="panel"><h2>Bonnes pratiques en place</h2><div class="pad"><ul style="margin:0;padding-left:18px;line-height:1.7"><li>Connexion par code SMS, puis code de l’application d’authentification (valable 12 h par appareil).</li><li>Un même code ne sert qu’une fois ; 5 erreurs bloquent 15 minutes.</li><li>Chaque action d’administration exige le bon rôle et, pour les décisions, un motif inscrit au journal.</li><li>Les clés (FedaPay, Twilio, e-MECeF, double vérification) sont gardées chiffrées et jamais réaffichées.</li></ul></div></div>
+        <div class="panel"><h2>Bonnes pratiques en place</h2><div class="pad"><ul style="margin:0;padding-left:18px;line-height:1.7"><li>Connexion par code reçu par e-mail, puis code de l’application d’authentification (valable 12 h par appareil).</li><li>Un même code ne sert qu’une fois ; 5 erreurs bloquent 15 minutes.</li><li>Chaque action d’administration exige le bon rôle et, pour les décisions, un motif inscrit au journal.</li><li>Les clés (FedaPay, Brevo, e-MECeF, double vérification) sont gardées chiffrées et jamais réaffichées.</li></ul></div></div>
       </div>`;
     main.querySelector('[data-policy]')?.addEventListener('click', async (e) => {
       const on = e.target.dataset.policy === 'on';

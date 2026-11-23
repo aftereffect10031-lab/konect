@@ -1,14 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
-import { and, count, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, isNull, lt, ne, sql } from 'drizzle-orm';
 import { ENV, Env } from '../../config/env';
 import { DB, Db, Exec } from '../../db/db.module';
 import { GlobalRole, otpChallenges, refreshTokens, shopMembers, userRoles, users } from '../../db/schema';
 import { AppError, Errors } from '../../common/errors';
 import { formatBeninPhone, normalizeBeninPhone } from '../../common/phone';
 import { generateOtp, hashOtp, hashToken, newRefreshToken, safeEqualHex } from './otp';
-import { SmsService } from './sms';
+import { loginCodeMail, maskEmail, MailService, normalizeEmail } from './mail';
 import { LegalService } from '../legal/legal.module';
 
 export interface SessionTokens {
@@ -24,7 +24,7 @@ export class AuthService {
     @Inject(DB) private readonly db: Db,
     @Inject(ENV) private readonly env: Env,
     private readonly jwt: JwtService,
-    private readonly sms: SmsService,
+    private readonly mail: MailService,
     private readonly legal: LegalService,
   ) {}
 
@@ -34,12 +34,24 @@ export class AuthService {
     return phone;
   }
 
-  /** Envoie un code de connexion, dans les limites par numéro et par adresse IP. */
-  async requestOtp(rawPhone: string, ip: string | null) {
+  /**
+   * Envoie un code de connexion par e-mail, dans les limites par numéro, par adresse et par réseau.
+   * Le numéro identifie le compte ; le code part toujours à l'adresse e-mail du compte. À la première connexion
+   * (compte sans adresse), l'adresse donnée est vérifiée par ce code puis rattachée au compte.
+   */
+  async requestOtp(rawPhone: string, rawEmail: string | undefined, ip: string | null) {
     const phone = this.phoneOrFail(rawPhone);
-    const [existing] = await this.db.select({ status: users.status, reason: users.suspendedReason }).from(users).where(eq(users.phone, phone));
+    const [existing] = await this.db.select({ status: users.status, reason: users.suspendedReason, email: users.email }).from(users).where(eq(users.phone, phone));
     if (existing?.status === 'suspended') {
       throw new AppError(403, 'ACCOUNT_SUSPENDED', 'Ce compte est suspendu. Contactez le support pour contester la décision.', { reason: existing.reason });
+    }
+    let email = existing?.email ?? null;
+    if (!email) {
+      if (!rawEmail?.trim()) throw Errors.badRequest('EMAIL_REQUIRED', 'Première connexion avec ce numéro : indiquez votre adresse e-mail, le code y sera envoyé.');
+      email = normalizeEmail(rawEmail);
+      if (!email) throw Errors.badRequest('EMAIL_INVALID', 'Adresse e-mail invalide.');
+      const [other] = await this.db.select({ id: users.id }).from(users).where(and(eq(users.email, email), ne(users.phone, phone)));
+      if (other) throw Errors.conflict('EMAIL_TAKEN', 'Cette adresse e-mail est déjà liée à un autre numéro. Utilisez ce numéro-là, ou une autre adresse.');
     }
 
     const now = Date.now();
@@ -52,6 +64,12 @@ export class AuthService {
       .select({ n: count() })
       .from(otpChallenges)
       .where(and(eq(otpChallenges.phone, phone), gt(otpChallenges.createdAt, since(86400))));
+    // Une même adresse ne reçoit pas plus de codes par jour qu'un numéro, quel que soit le numéro saisi.
+    const [{ n: toEmail }] = await this.db
+      .select({ n: count() })
+      .from(otpChallenges)
+      .where(and(eq(otpChallenges.email, email), gt(otpChallenges.createdAt, since(86400))));
+    if (toEmail >= this.env.OTP_MAX_PER_DAY) throw Errors.tooMany('OTP_RATE_LIMITED', 'Trop de codes envoyés à cette adresse. Réessayez demain.', { retryAfterSeconds: 86400 });
     if (inWindow >= this.env.OTP_MAX_PER_WINDOW || inDay >= this.env.OTP_MAX_PER_DAY) {
       throw Errors.tooMany('OTP_RATE_LIMITED', 'Trop de codes demandés pour ce numéro. Réessayez plus tard.', {
         retryAfterSeconds: inDay >= this.env.OTP_MAX_PER_DAY ? 86400 : this.env.OTP_WINDOW_SECONDS,
@@ -70,6 +88,7 @@ export class AuthService {
       .insert(otpChallenges)
       .values({
         phone,
+        email,
         codeHash: hashOtp(this.env.OTP_PEPPER, phone, code),
         expiresAt: new Date(now + this.env.OTP_TTL_SECONDS * 1000),
         ip,
@@ -77,13 +96,13 @@ export class AuthService {
       .returning({ id: otpChallenges.id });
     const minutes = Math.round(this.env.OTP_TTL_SECONDS / 60);
     try {
-      await this.sms.send(phone, `KÓNÉCT : votre code est ${code}. Il expire dans ${minutes} minutes. Ne le communiquez à personne.`);
+      await this.mail.send(loginCodeMail(email, code, minutes));
     } catch (err) {
       // Code jamais parti : il ne doit ni servir ni compter dans les limites de la personne.
       await this.db.delete(otpChallenges).where(eq(otpChallenges.id, challenge.id));
       throw err;
     }
-    return { phone: formatBeninPhone(phone), expiresInSeconds: this.env.OTP_TTL_SECONDS };
+    return { phone: formatBeninPhone(phone), email: maskEmail(email), channel: 'email' as const, expiresInSeconds: this.env.OTP_TTL_SECONDS };
   }
 
   /** Vérifie le code, crée le compte au premier passage et ouvre une session. */
@@ -121,10 +140,16 @@ export class AuthService {
         .returning({ id: otpChallenges.id });
       if (!consumed.length) throw Errors.badRequest('OTP_INVALID', 'Ce code a déjà été utilisé.');
 
-      const inserted = await tx.insert(users).values({ phone }).onConflictDoNothing().returning({ id: users.id });
+      const inserted = await tx.insert(users).values({ phone, email: challenge.email }).onConflictDoNothing().returning({ id: users.id });
       let [user] = await tx.select().from(users).where(eq(users.phone, phone));
       if (user.status === 'suspended') {
         throw new AppError(403, 'ACCOUNT_SUSPENDED', 'Ce compte est suspendu.', { reason: user.suspendedReason });
+      }
+      // Le code est arrivé à cette adresse : elle est vérifiée et devient celle du compte.
+      if (!user.email && challenge.email) {
+        const [other] = await tx.select({ id: users.id }).from(users).where(and(eq(users.email, challenge.email), ne(users.id, user.id)));
+        if (other) throw Errors.conflict('EMAIL_TAKEN', 'Cette adresse e-mail est déjà liée à un autre numéro.');
+        [user] = await tx.update(users).set({ email: challenge.email, updatedAt: new Date() }).where(eq(users.id, user.id)).returning();
       }
       // Case cochée à la connexion : l'acceptation des conditions en vigueur est enregistrée, avec sa version.
       if (acceptTerms && user.termsVersion !== termsVersion) {

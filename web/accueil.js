@@ -39,5 +39,56 @@
   }
 })();
 
-// Bouton de téléchargement Android, seulement si l'application a été construite sur le serveur.
+/* ---------- Installer l'application ---------- */
+// Fichier Android, seulement s'il a été construit sur le serveur.
 fetch('KONECT.apk', { method: 'HEAD' }).then((r) => { if (r.ok) document.querySelectorAll('[data-apk]').forEach((el) => (el.hidden = false)); }).catch(() => null);
+
+(() => {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const get = document.getElementById('telecharger');
+  // Le téléphone de la personne d'abord ; sur ordinateur, les deux, avec un code QR à scanner.
+  if (ios || android) {
+    const mine = get.querySelector(`[data-os="${ios ? 'ios' : 'android'}"]`);
+    mine.classList.add('here');
+    mine.parentElement.insertBefore(mine, get.querySelector('.os'));
+  } else {
+    const box = get.querySelector('[data-desktop]');
+    box.hidden = false;
+    try {
+      const q = window.qrcode(0, 'M');
+      q.addData(`${location.origin}${location.pathname}#telecharger`);
+      q.make();
+      document.getElementById('get-qr').innerHTML = q.createSvgTag({ cellSize: 5, margin: 0, scalable: true });
+    } catch {
+      box.hidden = true;
+    }
+  }
+
+  // Installation directe proposée par le navigateur (Chrome, Edge, Samsung Internet…).
+  let prompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => null);
+  const btn = get.querySelector('[data-install]');
+  const help = get.querySelector('[data-install-help]');
+  const done = get.querySelector('[data-installed]');
+  const installed = () => { done.hidden = false; help.hidden = true; btn.textContent = 'Ouvrir KÓNÉCT'; btn.onclick = () => (location.href = 'index.html'); };
+  if (standalone) installed();
+  window.addEventListener('appinstalled', installed);
+  btn.onclick = async () => {
+    if (prompt) {
+      prompt.prompt();
+      const { outcome } = await prompt.userChoice.catch(() => ({ outcome: 'dismissed' }));
+      prompt = null;
+      if (outcome === 'accepted') installed();
+      return;
+    }
+    if (!android && !ios) {
+      get.querySelector('[data-desktop]').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    help.hidden = false;
+  };
+})();

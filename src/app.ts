@@ -67,7 +67,7 @@ export async function createApp(env: Env, opts: { logger?: boolean } = {}): Prom
     const config = new DocumentBuilder()
       .setTitle('API KÓNÉCT')
       .setDescription(
-        'Phases 3 et 4 : comptes, boutiques, équipes, vérification, catalogue, marketplace, livreurs, administration, SMS Twilio, tarif de livraison, portefeuille FedaPay. ' +
+        'Phases 3 et 4 : comptes, boutiques, équipes, vérification, catalogue, marketplace, livreurs, administration, codes de connexion par e-mail (Brevo), tarif de livraison, portefeuille FedaPay. ' +
           'Erreurs au format { error: { code, message, details } }. Montants en FCFA entiers.',
       )
       .setVersion('0.5.0')

@@ -5,7 +5,7 @@ import { DB, Db } from '../db/db.module';
 
 /**
  * Durées de conservation appliquées automatiquement (reprises dans la politique de confidentialité) :
- * codes SMS 30 jours, sessions expirées 30 jours, positions des livreurs hors course 30 jours,
+ * codes de connexion 30 jours, sessions expirées 30 jours, positions des livreurs hors course 30 jours,
  * trajets des livraisons 6 mois, notifications 12 mois.
  * Les commandes, factures, écritures et le journal restent : obligations comptables et de preuve.
  */

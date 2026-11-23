@@ -8,6 +8,7 @@ const bool = (fallback: 'true' | 'false') =>
 
 /** Une variable présente mais vide (« PUBLIC_API_URL= ») vaut absente. */
 const optionalUrl = z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional());
+const optionalString = z.preprocess((v) => (v === '' ? undefined : v), z.string().optional());
 
 export const envSchema = z
   .object({
@@ -30,14 +31,16 @@ export const envSchema = z
     OTP_WINDOW_SECONDS: z.coerce.number().int().positive().default(900),
     OTP_MAX_PER_DAY: z.coerce.number().int().positive().default(10),
     OTP_MAX_PER_IP_PER_HOUR: z.coerce.number().int().positive().default(30),
-    // Fournisseur SMS de départ, utilisé tant que la console n'a pas enregistré de réglage (premier administrateur).
-    SMS_PROVIDER: z.enum(['console', 'twilio']).default('console'),
-    TWILIO_ACCOUNT_SID: z.string().optional(),
-    TWILIO_AUTH_TOKEN: z.string().optional(),
-    TWILIO_FROM: z.string().optional(),
-    TWILIO_MESSAGING_SERVICE_SID: z.string().optional(),
+    // Envoi des e-mails (codes de connexion), utilisé tant que la console n'a pas enregistré de réglage.
+    EMAIL_PROVIDER: z.enum(['console', 'brevo']).default('console'),
+    BREVO_API_KEY: optionalString,
+    /** Adresse d'expédition, vérifiée chez Brevo (ex. connexion@votre-domaine) */
+    EMAIL_FROM: z.preprocess((v) => (v === '' ? undefined : v), z.string().email('EMAIL_FROM : adresse e-mail attendue').optional()),
+    EMAIL_FROM_NAME: z.string().default('KÓNÉCT'),
+    /** Réservé aux tests : remplace l'adresse de l'API Brevo. Refusé en production. */
+    BREVO_API_BASE: optionalUrl,
 
-    // Clé de chiffrement des secrets enregistrés depuis la console (Twilio, FedaPay).
+    // Clé de chiffrement des secrets enregistrés depuis la console (e-mail, FedaPay, e-MECeF).
     SETTINGS_ENCRYPTION_KEY: z.string().min(32, 'SETTINGS_ENCRYPTION_KEY doit contenir au moins 32 caractères'),
     // Adresse publique de l'API, pour afficher l'URL de notification à déclarer chez FedaPay.
     PUBLIC_API_URL: optionalUrl,
@@ -60,7 +63,8 @@ export const envSchema = z
     /** Envoi des notifications sur les téléphones (ms) ; 0 le coupe (tests). */
     PUSH_DISPATCH_INTERVAL_MS: z.coerce.number().int().min(0).default(4_000),
 
-    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    /** local : disque du serveur ; database : dans PostgreSQL (Render et hébergeurs sans disque durable) ; s3 : stockage objet */
+    STORAGE_DRIVER: z.enum(['local', 's3', 'database']).default('local'),
     STORAGE_LOCAL_DIR: z.string().default('./storage'),
     S3_BUCKET: z.string().optional(),
     S3_REGION: z.string().optional(),
@@ -70,15 +74,18 @@ export const envSchema = z
     UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
 
     MARKETPLACE_REQUIRES_VERIFICATION: bool('true'),
+    /** Premier administrateur (hébergeurs sans console, comme Render) : son numéro ; voir aussi FIRST_ADMIN_EMAIL. */
+    FIRST_ADMIN_PHONE: optionalString,
+    /** Adresse e-mail du premier administrateur : son code de connexion y est envoyé (ou écrit dans le journal tant que l'e-mail n'est pas réglé). */
+    FIRST_ADMIN_EMAIL: optionalString,
     THROTTLE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
   })
   .superRefine((env, ctx) => {
-    if (env.SMS_PROVIDER === 'twilio' && !(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && (env.TWILIO_FROM || env.TWILIO_MESSAGING_SERVICE_SID))) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['TWILIO_ACCOUNT_SID'],
-        message: 'avec SMS_PROVIDER=twilio, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN et TWILIO_FROM ou TWILIO_MESSAGING_SERVICE_SID sont obligatoires',
-      });
+    if (env.EMAIL_PROVIDER === 'brevo' && !(env.BREVO_API_KEY && env.EMAIL_FROM)) {
+      ctx.addIssue({ code: 'custom', path: ['BREVO_API_KEY'], message: 'avec EMAIL_PROVIDER=brevo, BREVO_API_KEY et EMAIL_FROM sont obligatoires' });
+    }
+    if (env.NODE_ENV === 'production' && env.BREVO_API_BASE) {
+      ctx.addIssue({ code: 'custom', path: ['BREVO_API_BASE'], message: 'réservé aux tests, refusé en production.' });
     }
     if (env.NODE_ENV === 'production' && env.EMCF_API_BASE) {
       ctx.addIssue({ code: 'custom', path: ['EMCF_API_BASE'], message: 'réservé aux tests, refusé en production.' });
@@ -101,7 +108,14 @@ export const ENV = Symbol('ENV');
 
 /** Lit et valide la configuration. Le serveur refuse de démarrer si une variable est absente ou incohérente. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const parsed = envSchema.safeParse(source);
+  // Sur Render, l'adresse publique du service est fournie d'office : elle sert tant qu'aucun domaine n'est renseigné.
+  const withDefaults = {
+    ...source,
+    PUBLIC_API_URL: source.PUBLIC_API_URL || source.RENDER_EXTERNAL_URL,
+    // Clé Brevo fournie sans EMAIL_PROVIDER : on s'en sert.
+    EMAIL_PROVIDER: source.EMAIL_PROVIDER || (source.BREVO_API_KEY ? 'brevo' : undefined),
+  };
+  const parsed = envSchema.safeParse(withDefaults);
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `- ${i.path.join('.') || '(racine)'} : ${i.message}`);
     throw new Error(`Configuration invalide :\n${lines.join('\n')}`);

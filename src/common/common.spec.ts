@@ -150,9 +150,13 @@ describe('configuration', () => {
     expect(() => loadEnv({ JWT_SECRET: base.JWT_SECRET, OTP_PEPPER: base.OTP_PEPPER })).toThrow(/DATABASE_URL/);
   });
 
-  it('exige un compte Twilio complet quand Twilio est choisi au démarrage', () => {
-    expect(() => loadEnv({ ...base, SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: 'AC' + '0'.repeat(32) })).toThrow(/TWILIO_ACCOUNT_SID/);
-    expect(loadEnv({ ...base, SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: 'AC' + '0'.repeat(32), TWILIO_AUTH_TOKEN: 't'.repeat(32), TWILIO_FROM: 'KONECT' }).SMS_PROVIDER).toBe('twilio');
+  it('exige une clé Brevo et une adresse d’expédition quand Brevo est choisi, et le choisit seul quand la clé est donnée', () => {
+    expect(() => loadEnv({ ...base, EMAIL_PROVIDER: 'brevo', BREVO_API_KEY: 'xkeysib-' + '0'.repeat(32) })).toThrow(/BREVO_API_KEY/);
+    expect(() => loadEnv({ ...base, BREVO_API_KEY: 'xkeysib-' + '0'.repeat(32), EMAIL_FROM: 'pas-une-adresse' })).toThrow(/EMAIL_FROM/);
+    const env = loadEnv({ ...base, BREVO_API_KEY: 'xkeysib-' + '0'.repeat(32), EMAIL_FROM: 'connexion@konect.bj' });
+    expect(env.EMAIL_PROVIDER).toBe('brevo');
+    expect(env.EMAIL_FROM_NAME).toBe('KÓNÉCT');
+    expect(() => loadEnv({ ...base, NODE_ENV: 'production', BREVO_API_BASE: 'http://127.0.0.1:9' })).toThrow(/BREVO_API_BASE/);
   });
 
   it('refuse en production l’adresse FedaPay de test et la clé de chiffrement manquante', () => {

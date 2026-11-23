@@ -65,7 +65,7 @@ Sans ce lien, l'application s'ouvre avec une barre d'adresse en haut.
 Play Console demande, entre autres :
 - **Politique de confidentialité** : `https://votre-domaine/confidentialite`
 - **Suppression du compte** (section Sécurité des données) : `https://votre-domaine/suppression-compte` ; la suppression se fait aussi dans l'application (Compte > Supprimer mon compte).
-- **Sécurité des données** : données collectées : numéro de téléphone, nom, adresses, position précise (livreurs pendant les courses, adresse du client), photos (produits, pièces des livreurs et boutiques), historique des achats et des paiements. Partagées avec : FedaPay (paiements), Twilio (SMS), la DGI (factures normalisées). Chiffrées pendant le transfert : oui. Suppression possible : oui.
+- **Sécurité des données** : données collectées : numéro de téléphone, adresse e-mail, nom, adresses, position précise (livreurs pendant les courses, adresse du client), photos (produits, pièces des livreurs et boutiques), historique des achats et des paiements. Partagées avec : FedaPay (paiements), Brevo (e-mails de connexion), la DGI (factures normalisées). Chiffrées pendant le transfert : oui. Suppression possible : oui.
 - **Public cible** : 18 ans et plus. **Classification du contenu** : questionnaire à remplir.
 - Captures d'écran du téléphone, icône 512 × 512 (dans `web/icons/`), courte description.
 
