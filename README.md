@@ -68,7 +68,7 @@ npm run admin:grant -- vous@exemple.bj admin      # rôles possibles : admin, fi
 ## Tests
 
 ```bash
-npm test             # tout : 68 tests unitaires et 218 tests de bout en bout
+npm test             # tout : 68 tests unitaires et 221 tests de bout en bout
 npm run test:unit    # sans base de données
 npm run test:e2e     # sur un vrai PostgreSQL
 npm run typecheck

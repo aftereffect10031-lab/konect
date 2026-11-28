@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { RetentionService } from '../src/common/retention';
-import { ensureFirstAdmin } from '../src/db/prepare';
+import { ensureFirstAdmin, prepareDatabase } from '../src/db/prepare';
 import { ConsoleMailProvider } from '../src/modules/auth/mail';
 import { InvoicesService, proRataCredit } from '../src/modules/invoices/invoices.service';
 import { DispatchService } from '../src/modules/orders/dispatch';
@@ -403,5 +403,50 @@ describe('Mise en place sans service d’e-mail (production)', () => {
     // Rien n'est gardé en mémoire en production : le code n'est que dans le journal.
     expect(ConsoleMailProvider.outbox.length).toBe(before);
     expect(await ctx.query('select 1 from otp_challenges where email = $1', [emailFor('0197800096')])).toHaveLength(0);
+  });
+});
+
+describe('Premier administrateur : numéro déjà pris par un autre compte', () => {
+  let ctx: TestContext;
+  beforeAll(async () => {
+    ctx = await startApp();
+  });
+  afterAll(async () => ctx?.close());
+
+  const rolesOf = async (email: string) => (await ctx.query<{ role: string }>('select r.role from user_roles r join users u on u.id = r.user_id where u.email = $1 order by r.role', [email])).map((r) => r.role);
+
+  it('nomme l’adresse sans le numéro, avec un avertissement, au lieu d’arrêter le serveur', async () => {
+    await ctx.query(`insert into users (email) values ('chef@exemple.bj')`);
+    await ctx.query(`insert into users (email, phone) values ('autre@exemple.bj', '+2290197800102')`);
+    const warnings: string[] = [];
+    expect(await ensureFirstAdmin(ctx.env.DATABASE_URL, 'Chef@Exemple.bj', '01 97 80 01 02', (m) => warnings.push(m))).toBe('granted');
+    expect(warnings).toEqual([expect.stringMatching(/appartient déjà à un autre compte.*chef@exemple\.bj est nommé sans ce numéro/)]);
+    expect(await rolesOf('chef@exemple.bj')).toEqual(['admin', 'client']);
+    const rows = await ctx.query<{ email: string; phone: string | null }>(`select email, phone from users where email in ('chef@exemple.bj', 'autre@exemple.bj') order by email`);
+    expect(rows).toEqual([
+      { email: 'autre@exemple.bj', phone: '+2290197800102' },
+      { email: 'chef@exemple.bj', phone: null },
+    ]);
+  });
+
+  it('rattache l’adresse à un ancien compte ouvert avec le seul numéro', async () => {
+    await ctx.query(`delete from user_roles where role = 'admin'`);
+    await ctx.query(`insert into users (phone) values ('+2290197800103')`);
+    expect(await ensureFirstAdmin(ctx.env.DATABASE_URL, 'ancien@exemple.bj', '0197800103', () => undefined)).toBe('granted');
+    const [row] = await ctx.query<{ email: string }>(`select email from users where phone = '+2290197800103'`);
+    expect(row.email).toBe('ancien@exemple.bj');
+    expect(await rolesOf('ancien@exemple.bj')).toEqual(['admin', 'client']);
+  });
+
+  it('un réglage d’administrateur invalide n’empêche pas la préparation de la base', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      await expect(prepareDatabase(ctx.env.DATABASE_URL, 'pas-une-adresse')).resolves.toBeUndefined();
+      expect(spy).toHaveBeenCalledWith(expect.stringMatching(/Premier administrateur non nommé : FIRST_ADMIN_EMAIL invalide/));
+    } finally {
+      spy.mockRestore();
+      log.mockRestore();
+    }
   });
 });
