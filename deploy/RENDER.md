@@ -18,7 +18,7 @@ Ne mettez **jamais** dans GitHub de fichier `.env`, de mot de passe ni le dossie
 2. Render > **New** > **Blueprint** > choisissez votre dépôt. Render lit `render.yaml` et affiche ce qu'il va créer : la base `konect-db` et le service `konect`.
 3. Il vous demande quelques valeurs :
    - **FIRST_ADMIN_EMAIL** : votre adresse e-mail. Ce compte devient administrateur au premier démarrage ; c'est avec elle que vous vous connectez. **FIRST_ADMIN_PHONE** (facultatif) : votre numéro, ex. `0197123456`.
-   - **BREVO_API_KEY** et **EMAIL_FROM** : la clé d'API Brevo et l'adresse d'expédition vérifiée chez Brevo, pour envoyer les codes de connexion par e-mail. Laissez vide si vous ne les avez pas encore (voir l'étape 4).
+   - **BREVO_API_KEY** et **EMAIL_FROM** : la clé d'API Brevo et l'adresse d'expédition vérifiée chez Brevo, pour envoyer les codes de connexion par e-mail. Laissez vide si vous ne les avez pas encore (voir l'étape 4), ou si vous passez par un serveur SMTP comme Mailtrap (voir plus bas).
 4. Validez. Render fabrique le serveur (5 à 10 minutes la première fois), prépare la base, puis démarre. Suivez l'avancement dans l'onglet **Logs** du service `konect` : la ligne `Nest application successfully started` veut dire que c'est prêt.
 
 Les secrets (`JWT_SECRET`, `OTP_PEPPER`, `SETTINGS_ENCRYPTION_KEY`) sont créés par Render. Les photos et les pièces sont gardées dans la base, car le disque d'un service Render s'efface à chaque redémarrage.
@@ -44,6 +44,18 @@ On s'inscrit et on se connecte avec son **adresse e-mail** : un code y arrive, i
 
 - **Avec Brevo** : vous recevez le code dans votre boîte e-mail (regardez aussi les courriers indésirables).
 - **Sans Brevo pour l'instant** : demandez le code dans la console, puis ouvrez Render > service `konect` > **Logs** : la ligne « E-mail non configuré : message pour le premier administrateur … » vous donne le code. Seul le premier administrateur peut se connecter ainsi ; les autres doivent attendre que les e-mails soient réglés. Réglez-les ensuite dans la console : **Réglages > E-mails**.
+
+**Mailtrap (SMTP) au lieu de Brevo** : dans Render > service `konect` > **Environment**, ajoutez
+
+| Key | Value |
+|---|---|
+| `SMTP_HOST` | `live.smtp.mailtrap.io` |
+| `SMTP_PORT` | `2525` (l'offre gratuite de Render bloque 25, 465 et 587) |
+| `SMTP_USER` | `api` |
+| `SMTP_PASSWORD` | votre jeton d'API Mailtrap (page **Sending Setup**, rubrique API/SMTP, choisissez votre domaine : identifiants SMTP) |
+| `EMAIL_FROM` | une adresse de votre domaine vérifié chez Mailtrap, ex. `connexion@votre-domaine` |
+
+puis **Save, rebuild, and deploy**. Laissez `BREVO_API_KEY` vide : s'il est rempli, Brevo passe en premier. Mailtrap n'envoie qu'au nom d'un domaine vérifié (il faut ajouter ses enregistrements DNS chez le fournisseur du domaine) ; son domaine de démonstration n'écrit qu'au titulaire du compte. Le serveur `sandbox.smtp.mailtrap.io` ne remet rien : c'est une boîte d'essai.
 
 **Brevo en bref** : compte gratuit sur brevo.com ; dans **Senders, domains & dedicated IPs**, ajoutez et vérifiez votre adresse d'expédition (idéalement votre domaine, pour moins finir dans les indésirables) ; dans **SMTP & API > API Keys**, créez une clé (elle commence par `xkeysib-`).
 
@@ -78,7 +90,8 @@ Sur Render, le script `application-android.sh` ne peut pas tourner. Deux possibi
 | `/v1/health` ne répond pas | Regardez **Logs** : une ligne « Configuration invalide » dit quel réglage manque. |
 | « Erreur interne. Réessayez plus tard. » | Regardez **Logs**. Une ligne « Le dossier drizzle/ est ancien » ou « Fichiers manquants dans drizzle/ » : renvoyez le dossier `drizzle/` complet (avec `drizzle/meta/`) sur GitHub. Sinon, copiez les lignes rouges (ERROR) et transmettez-les. |
 | « Le déploiement a échoué » après un envoi sur GitHub | **Logs** du déploiement : le serveur dit ce qui manque (un réglage, ou des fichiers de `drizzle/`). Tant que c'est le cas, Render garde la version précédente en ligne. |
-| « L'envoi des e-mails n'est pas encore configuré » | Brevo n'est pas renseigné : seul le premier administrateur peut se connecter (code dans Logs). |
+| « L'envoi des e-mails n'est pas encore configuré » | Ni Brevo ni SMTP n'est renseigné : seul le premier administrateur peut se connecter (code dans Logs). |
+| « L'envoi de l'e-mail a échoué » (SMTP) | **Logs** dit pourquoi : « injoignable » (mettez `SMTP_PORT=2525`), « identifiant ou mot de passe refusé » (vérifiez `SMTP_USER=api` et le jeton), sinon l'adresse `EMAIL_FROM` n'est pas sur un domaine vérifié. |
 | Le code n'arrive pas | Regardez les courriers indésirables ; dans Brevo, vérifiez l'adresse d'expédition et **Transactional > Logs**. La console peut envoyer un e-mail de test (Réglages > E-mails). |
 | Quelqu'un n'a plus accès à son e-mail | Console > Comptes > « E-mail » : changez l'adresse de son compte après avoir vérifié son identité. |
 | Le déploiement échoue pendant la fabrication | Vérifiez que `Dockerfile`, `package.json`, `package-lock.json`, `src/`, `web/` et `drizzle/` sont bien dans le dépôt. |

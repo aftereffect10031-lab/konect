@@ -68,7 +68,7 @@ npm run admin:grant -- vous@exemple.bj admin      # rôles possibles : admin, fi
 ## Tests
 
 ```bash
-npm test             # tout : 68 tests unitaires et 213 tests de bout en bout
+npm test             # tout : 68 tests unitaires et 218 tests de bout en bout
 npm run test:unit    # sans base de données
 npm run test:e2e     # sur un vrai PostgreSQL
 npm run typecheck
@@ -76,7 +76,7 @@ npm run typecheck
 
 Les tests de bout en bout démarrent eux-mêmes un PostgreSQL 17 embarqué (paquet `embedded-postgres`), sans Docker. Pour utiliser un serveur existant à la place, donnez son adresse sans nom de base : `TEST_PG_SERVER_URL=postgres://konect:konect@localhost:5432 npm run test:e2e`. Une base modèle est migrée une fois, puis chaque fichier de test travaille sur sa propre copie, supprimée à la fin.
 
-Les paiements sont testés contre un faux serveur FedaPay local (`test/fake-fedapay.ts`) et les e-mails contre un faux serveur Brevo : aucun appel réel n'est fait pendant les tests, et l'adresse de remplacement `FEDAPAY_API_BASE` est refusée en production.
+Les paiements sont testés contre un faux serveur FedaPay local (`test/fake-fedapay.ts`) et les e-mails contre un faux serveur Brevo et un faux serveur SMTP : aucun appel réel n'est fait pendant les tests, et l'adresse de remplacement `FEDAPAY_API_BASE` est refusée en production.
 
 Ce qui est couvert : connexion (limites d'essais et d'envois, expiration, rotation des sessions et détection de rejeu, y compris avec des requêtes simultanées), compte et adresses, boutiques et permissions de chaque rôle d'employé, produits et règles de prix, photos contrôlées par leur contenu réel, visibilité sur la marketplace, pagination, vérification complète d'une boutique et d'un livreur, suspension, rôles d'équipe, modération, référentiel, taux de commission, refus par la base de toute modification du journal d'audit, santé du service ; et pour la phase 4 : e-mails par Brevo (envoi, réglage chiffré, échec, absence de fournisseur, changement d'adresse), tarif et délais de livraison (calcul, plancher, plafond, distance maximale, épingles), dépôts FedaPay (lien de paiement, signature, relecture, crédit unique y compris avec 8 notifications simultanées, montant falsifié, refus, panne du prestataire, limites), grand livre refusant en base toute opération déséquilibrée ou retouchée.
 
@@ -102,8 +102,10 @@ Toutes sont lues et vérifiées au démarrage ; le serveur refuse de démarrer s
 | `OTP_MAX_PER_WINDOW` / `OTP_WINDOW_SECONDS` | `3` / `900` | Codes par numéro sur 15 minutes |
 | `OTP_MAX_PER_DAY` | `10` | Codes par numéro et par jour |
 | `OTP_MAX_PER_IP_PER_HOUR` | `30` | Codes par adresse IP et par heure |
-| `EMAIL_PROVIDER` | `console` | Envoi des codes de connexion : `console` (aucun envoi) ou `brevo`. Choisi seul quand `BREVO_API_KEY` est donné. Le réglage fait ensuite dans la console prime. |
-| `BREVO_API_KEY`, `EMAIL_FROM` | — | Clé d'API Brevo et adresse d'expédition vérifiée chez Brevo |
+| `EMAIL_PROVIDER` | `console` | Envoi des codes de connexion : `console` (aucun envoi), `brevo` ou `smtp`. Choisi seul : `brevo` si `BREVO_API_KEY` est donné, sinon `smtp` si `SMTP_HOST` l'est. Le réglage fait ensuite dans la console prime. |
+| `EMAIL_FROM` | — | Adresse d'expédition, vérifiée chez le fournisseur d'e-mail |
+| `BREVO_API_KEY` | — | Clé d'API Brevo |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | —, `587` | Serveur SMTP (Mailtrap : `live.smtp.mailtrap.io`, port `2525`, identifiant `api`, mot de passe = jeton d'API). `SMTP_SECURE=true` pour le port 465 ; sinon STARTTLS quand le serveur le propose |
 | `EMAIL_FROM_NAME` | `KÓNÉCT` | Nom d'expéditeur des e-mails |
 | `SETTINGS_ENCRYPTION_KEY` | obligatoire | Chiffre les secrets saisis dans la console (Brevo, FedaPay, e-MECeF), 32 caractères au moins. La changer oblige à ressaisir ces secrets. |
 | `PUBLIC_API_URL` | — | Adresse publique de l'API, pour afficher l'adresse de notification à déclarer chez FedaPay |
@@ -211,11 +213,11 @@ Monolithe modulaire NestJS 11, PostgreSQL, Drizzle ORM. Chaque module correspond
 
 Le `Dockerfile` et le `docker-compose.yml` sont fournis pour ces étapes ; leur configuration a été validée (`docker compose config`) mais ils n'ont pas pu être lancés dans l'environnement où ce code a été écrit (Docker Hub inaccessible). Le reste du parcours (compilation, migrations, démarrage en mode production, pages web, construction de l'application Android) a été exécuté sur un vrai PostgreSQL.
 
-## Inscription et connexion par e-mail (Brevo)
+## Inscription et connexion par e-mail (Brevo ou SMTP)
 
 L'**adresse e-mail** est l'identifiant du compte : on la saisit, un code à 6 chiffres y arrive, et le premier code validé crée le compte (inscription). Pas de mot de passe. Le profil se complète ensuite avec le nom, le **numéro de téléphone** (Mobile Money, livraisons, invitations d'équipe ; un numéro n'appartient qu'à un compte) et le profil client, vendeur ou livreur. Changer l'adresse d'un compte passe par l'équipe (console, Comptes > « E-mail », avec un motif) ou par `deploy/administrateur.sh email`. Limites : par adresse (fenêtre et jour) et par réseau.
 
-Les e-mails partent par l'API transactionnelle de Brevo (`POST https://api.brevo.com/v3/smtp/email`, clé dans l'en-tête `api-key`), en https : cela fonctionne aussi sur les hébergeurs qui ferment les ports SMTP. Le fournisseur se règle dans la console (`PUT /v1/admin/settings/email`, clé chiffrée, e-mail de test) ou par `BREVO_API_KEY` et `EMAIL_FROM`. En production sans fournisseur réel, les codes sont refusés (`EMAIL_NOT_CONFIGURED`), sauf celui du premier administrateur (`FIRST_ADMIN_EMAIL`), écrit dans le journal du serveur pour la mise en place.
+Les e-mails partent par l'API transactionnelle de Brevo (`POST https://api.brevo.com/v3/smtp/email`, clé dans l'en-tête `api-key`), en https : cela fonctionne aussi sur les hébergeurs qui ferment les ports SMTP. Le fournisseur se règle dans la console (`PUT /v1/admin/settings/email`, clé chiffrée, e-mail de test) ou par `BREVO_API_KEY` et `EMAIL_FROM`. Autre possibilité, un serveur SMTP (Mailtrap, Brevo SMTP, la messagerie de votre domaine) par les variables `SMTP_*` et `EMAIL_FROM`, envoyé avec Nodemailer ; l'offre gratuite de Render bloque les ports 25, 465 et 587, d'où le port 2525 de Mailtrap. Avec Mailtrap, seul `live.smtp.mailtrap.io` remet les e-mails : `sandbox.smtp.mailtrap.io` les garde dans une boîte d'essai, et le serveur le signale dans son journal. En production sans fournisseur réel, les codes sont refusés (`EMAIL_NOT_CONFIGURED`), sauf celui du premier administrateur (`FIRST_ADMIN_EMAIL`), écrit dans le journal du serveur pour la mise en place.
 
 ## Livraison
 

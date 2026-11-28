@@ -1,11 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { createTransport } from 'nodemailer';
 import { ENV, Env } from '../../config/env';
 import { AppError } from '../../common/errors';
 import { isSealed, maskSecret, Sealed, SettingsService } from '../../common/settings.service';
 
 /**
  * Envoi des e-mails de KÓNÉCT (codes de connexion, invitations d'équipe).
- * Le numéro de téléphone reste l'identifiant du compte (Mobile Money, livraisons) ; le code arrive par e-mail.
+ * L'adresse e-mail est l'identifiant du compte : le code de connexion y arrive.
  */
 export interface MailMessage {
   to: string;
@@ -15,7 +16,7 @@ export interface MailMessage {
 }
 
 export abstract class MailProvider {
-  abstract readonly name: 'console' | 'brevo';
+  abstract readonly name: 'console' | 'brevo' | 'smtp';
   abstract send(message: MailMessage): Promise<void>;
 }
 
@@ -85,6 +86,75 @@ export class BrevoMailProvider extends MailProvider {
   }
 }
 
+export interface SmtpConfig {
+  host: string;
+  port: number;
+  /** TLS dès la connexion (port 465) ; sinon STARTTLS quand le serveur le propose. */
+  secure: boolean;
+  user?: string;
+  password?: string;
+  from: string;
+  fromName: string;
+}
+
+/** Ports d'envoi bloqués sur l'offre gratuite de Render (le port 2525 reste ouvert). */
+const RENDER_FREE_BLOCKED_PORTS = [25, 465, 587];
+
+/** Serveur SMTP (Mailtrap, Brevo SMTP, fournisseur du domaine…), via Nodemailer. */
+export class SmtpMailProvider extends MailProvider {
+  readonly name = 'smtp';
+  private readonly logger = new Logger('E-mail');
+  private readonly transport;
+
+  constructor(private readonly config: SmtpConfig) {
+    super();
+    this.transport = createTransport({
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      // Identifiant et mot de passe ne passent jamais en clair sur Internet : STARTTLS obligatoire hors de la machine.
+      requireTLS: !config.secure && !/^(127\.|localhost$|::1$)/.test(config.host),
+      auth: config.user ? { user: config.user, pass: config.password ?? '' } : undefined,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
+      // Le message n'est construit qu'à partir de textes de KÓNÉCT : ni fichier ni adresse web à aller chercher.
+      disableFileAccess: true,
+      disableUrlAccess: true,
+    });
+  }
+
+  async send(message: MailMessage): Promise<void> {
+    try {
+      const info = await this.transport.sendMail({
+        from: { name: this.config.fromName, address: this.config.from },
+        to: message.to,
+        subject: message.subject,
+        text: message.text,
+        ...(message.html && { html: message.html }),
+      });
+      this.logger.log(`E-mail accepté par ${this.config.host} (${info.messageId ?? '?'}) pour ${message.to.replace(/^(.).*@/, '$1•••@')}`);
+      if (/sandbox\.smtp\.mailtrap\.io$/i.test(this.config.host)) {
+        this.logger.warn('Boîte d’essai Mailtrap (sandbox) : l’e-mail y est gardé et n’arrive pas au destinataire. Pour de vrais envois : SMTP_HOST=live.smtp.mailtrap.io.');
+      }
+    } catch (err) {
+      const e = err as { code?: string; responseCode?: number };
+      const where = `${this.config.host}:${this.config.port}`;
+      const unreachable = ['ETIMEDOUT', 'ECONNECTION', 'ECONNREFUSED', 'ESOCKET', 'EDNS'].includes(e.code ?? '') && !e.responseCode;
+      if (unreachable) {
+        const hint = RENDER_FREE_BLOCKED_PORTS.includes(this.config.port) ? ' Sur l’offre gratuite de Render, les ports 25, 465 et 587 sont bloqués : mettez SMTP_PORT=2525.' : '';
+        this.logger.error(`Serveur SMTP injoignable (${where}, ${e.code}).${hint}`);
+      } else if (e.code === 'EAUTH') {
+        this.logger.error(`Serveur SMTP ${where} : identifiant ou mot de passe refusé (${e.responseCode ?? '?'}). Vérifiez SMTP_USER et SMTP_PASSWORD.`);
+      } else {
+        // La réponse du serveur peut citer l'adresse du destinataire : on ne garde que les codes.
+        this.logger.error(`Échec SMTP ${where} : ${e.code ?? 'erreur'} ${e.responseCode ?? ''}. Vérifiez que l’adresse EMAIL_FROM appartient à un domaine vérifié chez le fournisseur.`);
+      }
+      throw new AppError(502, 'EMAIL_SEND_FAILED', 'L’envoi de l’e-mail a échoué. Réessayez dans un instant.', { providerStatus: e.responseCode ?? 0, providerCode: e.code ?? null });
+    }
+  }
+}
+
 /** Réglage enregistré depuis la console. */
 export interface MailSettings {
   provider: 'console' | 'brevo';
@@ -123,7 +193,7 @@ export class MailService {
     private readonly settings: SettingsService,
   ) {}
 
-  async resolve(): Promise<{ source: 'console_settings' | 'environment'; provider: MailProvider; brevo?: BrevoConfig }> {
+  async resolve(): Promise<{ source: 'console_settings' | 'environment'; provider: MailProvider; brevo?: BrevoConfig; smtp?: SmtpConfig }> {
     const fromName = this.env.EMAIL_FROM_NAME;
     const saved = await this.settings.get<MailSettings>(MAIL_SETTINGS_KEY);
     if (saved) {
@@ -136,6 +206,18 @@ export class MailService {
     if (this.env.EMAIL_PROVIDER === 'brevo') {
       const cfg: BrevoConfig = { apiKey: this.env.BREVO_API_KEY!, from: this.env.EMAIL_FROM!, fromName };
       return { source: 'environment', provider: new BrevoMailProvider(cfg, this.env.BREVO_API_BASE), brevo: cfg };
+    }
+    if (this.env.EMAIL_PROVIDER === 'smtp') {
+      const smtp: SmtpConfig = {
+        host: this.env.SMTP_HOST!,
+        port: this.env.SMTP_PORT,
+        secure: this.env.SMTP_SECURE ?? this.env.SMTP_PORT === 465,
+        user: this.env.SMTP_USER,
+        password: this.env.SMTP_PASSWORD,
+        from: this.env.EMAIL_FROM!,
+        fromName,
+      };
+      return { source: 'environment', provider: new SmtpMailProvider(smtp), smtp };
     }
     return { source: 'environment', provider: this.consoleProvider };
   }
@@ -159,14 +241,15 @@ export class MailService {
 
   /** Vue sans secret, pour la console. */
   async describe() {
-    const { source, provider, brevo } = await this.resolve();
+    const { source, provider, brevo, smtp } = await this.resolve();
     return {
       source,
       provider: provider.name,
       sendsRealEmail: provider.name !== 'console',
-      from: brevo?.from ?? null,
-      fromName: brevo?.fromName ?? this.env.EMAIL_FROM_NAME,
+      from: brevo?.from ?? smtp?.from ?? null,
+      fromName: brevo?.fromName ?? smtp?.fromName ?? this.env.EMAIL_FROM_NAME,
       brevo: brevo ? { apiKey: maskSecret(brevo.apiKey) } : null,
+      ...(smtp && { smtp: { host: smtp.host, port: smtp.port, user: smtp.user ?? null } }),
     };
   }
 }

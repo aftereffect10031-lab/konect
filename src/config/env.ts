@@ -32,9 +32,16 @@ export const envSchema = z
     OTP_MAX_PER_DAY: z.coerce.number().int().positive().default(10),
     OTP_MAX_PER_IP_PER_HOUR: z.coerce.number().int().positive().default(30),
     // Envoi des e-mails (codes de connexion), utilisé tant que la console n'a pas enregistré de réglage.
-    EMAIL_PROVIDER: z.enum(['console', 'brevo']).default('console'),
+    EMAIL_PROVIDER: z.enum(['console', 'brevo', 'smtp']).default('console'),
     BREVO_API_KEY: optionalString,
-    /** Adresse d'expédition, vérifiée chez Brevo (ex. connexion@votre-domaine) */
+    /** Serveur SMTP (ex. Mailtrap : live.smtp.mailtrap.io, port 2525, identifiant « api », mot de passe = jeton d'API). */
+    SMTP_HOST: optionalString,
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    SMTP_USER: optionalString,
+    SMTP_PASSWORD: optionalString,
+    /** true : TLS dès la connexion (port 465). Par défaut : vrai seulement pour le port 465 ; sinon STARTTLS si proposé. */
+    SMTP_SECURE: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['true', 'false']).optional()).transform((v) => (v === undefined ? undefined : v === 'true')),
+    /** Adresse d'expédition, vérifiée chez le fournisseur d'e-mail (ex. connexion@votre-domaine) */
     EMAIL_FROM: z.preprocess((v) => (v === '' ? undefined : v), z.string().email('EMAIL_FROM : adresse e-mail attendue').optional()),
     EMAIL_FROM_NAME: z.string().default('KÓNÉCT'),
     /** Réservé aux tests : remplace l'adresse de l'API Brevo. Refusé en production. */
@@ -84,6 +91,12 @@ export const envSchema = z
     if (env.EMAIL_PROVIDER === 'brevo' && !(env.BREVO_API_KEY && env.EMAIL_FROM)) {
       ctx.addIssue({ code: 'custom', path: ['BREVO_API_KEY'], message: 'avec EMAIL_PROVIDER=brevo, BREVO_API_KEY et EMAIL_FROM sont obligatoires' });
     }
+    if (env.EMAIL_PROVIDER === 'smtp' && !(env.SMTP_HOST && env.EMAIL_FROM)) {
+      ctx.addIssue({ code: 'custom', path: ['SMTP_HOST'], message: 'avec EMAIL_PROVIDER=smtp, SMTP_HOST et EMAIL_FROM sont obligatoires' });
+    }
+    if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASSWORD)) {
+      ctx.addIssue({ code: 'custom', path: ['SMTP_PASSWORD'], message: 'SMTP_USER et SMTP_PASSWORD vont ensemble' });
+    }
     if (env.NODE_ENV === 'production' && env.BREVO_API_BASE) {
       ctx.addIssue({ code: 'custom', path: ['BREVO_API_BASE'], message: 'réservé aux tests, refusé en production.' });
     }
@@ -112,8 +125,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const withDefaults = {
     ...source,
     PUBLIC_API_URL: source.PUBLIC_API_URL || source.RENDER_EXTERNAL_URL,
-    // Clé Brevo fournie sans EMAIL_PROVIDER : on s'en sert.
-    EMAIL_PROVIDER: source.EMAIL_PROVIDER || (source.BREVO_API_KEY ? 'brevo' : undefined),
+    // Clé Brevo ou serveur SMTP fournis sans EMAIL_PROVIDER : on s'en sert (Brevo d'abord).
+    EMAIL_PROVIDER: source.EMAIL_PROVIDER || (source.BREVO_API_KEY ? 'brevo' : source.SMTP_HOST ? 'smtp' : undefined),
   };
   const parsed = envSchema.safeParse(withDefaults);
   if (!parsed.success) {
