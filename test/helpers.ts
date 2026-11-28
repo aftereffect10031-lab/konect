@@ -85,8 +85,10 @@ export async function startApp(overrides: Record<string, string> = {}): Promise<
     return code;
   };
   const login = async (local: string): Promise<Session> => {
-    await http().post('/v1/auth/otp/request').send({ phone: local, email: emailFor(local) }).expect(202);
-    const res = await http().post('/v1/auth/otp/verify').send({ phone: local, code: lastCode(local), acceptTerms: true }).expect(200);
+    await http().post('/v1/auth/otp/request').send({ email: emailFor(local) }).expect(202);
+    const res = await http().post('/v1/auth/otp/verify').send({ email: emailFor(local), code: lastCode(local), acceptTerms: true }).expect(200);
+    // Inscription par e-mail ; le numéro de téléphone se renseigne dans le profil.
+    await http().patch('/v1/me').set({ Authorization: `Bearer ${res.body.accessToken}` }).send({ phone: local }).expect(200);
     return {
       accessToken: res.body.accessToken,
       refreshToken: res.body.refreshToken,

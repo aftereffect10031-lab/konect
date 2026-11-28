@@ -46,8 +46,9 @@ export const users = pgTable(
   'users',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    phone: text('phone').notNull().unique(),
-    /** Adresse e-mail vérifiée par un code : c'est là qu'arrivent les codes de connexion */
+    /** Numéro de téléphone, demandé à l'inscription : Mobile Money, livraisons, équipes */
+    phone: text('phone').unique(),
+    /** Adresse e-mail : identifiant de connexion, vérifiée par le code reçu */
     email: text('email').unique(),
     fullName: text('full_name'),
     accountType: text('account_type').notNull().default('client'),
@@ -88,7 +89,7 @@ export const otpChallenges = pgTable(
   'otp_challenges',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    phone: text('phone').notNull(),
+    phone: text('phone'),
     /** Adresse à laquelle le code a été envoyé */
     email: text('email'),
     codeHash: text('code_hash').notNull(),

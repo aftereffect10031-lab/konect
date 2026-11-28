@@ -173,35 +173,26 @@
   };
 
   function loginView() {
-    let phone = '';
     let email = '';
-    let sentTo = '';
-    let needEmail = false;
     const step1 = () => {
-      const f = gate(`<form id="g1"><h2>Connexion</h2><p class="muted">${needEmail ? 'Première connexion avec ce numéro : indiquez votre adresse e-mail, le code y sera envoyé.' : 'Votre numéro d’équipe ; un code arrive par e-mail.'}</p><label class="f" for="ph">Téléphone</label><input class="i" id="ph" inputmode="tel" autocomplete="tel" placeholder="01 97 12 34 56" required value="${esc(phone)}">${needEmail ? `<label class="f" for="em">Adresse e-mail</label><input class="i" id="em" type="email" autocomplete="email" required value="${esc(email)}">` : ''}<button class="btn">Recevoir le code</button></form>`);
+      const f = gate(`<form id="g1"><h2>Connexion</h2><p class="muted">Votre adresse e-mail d’équipe ; un code y arrive.</p><label class="f" for="em">Adresse e-mail</label><input class="i" id="em" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="vous@exemple.com" required value="${esc(email)}"><button class="btn">Recevoir le code</button></form>`);
       f.querySelector('#g1').onsubmit = (e) => {
         e.preventDefault();
-        phone = f.querySelector('#ph').value.trim();
-        email = f.querySelector('#em')?.value.trim() || '';
+        email = f.querySelector('#em').value.trim();
         busy(e.submitter, async () => {
-          try {
-            const r = await api('/auth/otp/request', { method: 'POST', body: { phone, ...(email && { email }) } });
-            sentTo = r.email || email;
-            step2();
-          } catch (err) {
-            if (err.code === 'EMAIL_REQUIRED') { needEmail = true; step1(); f.ownerDocument.querySelector('#em')?.focus(); return; }
-            throw err;
-          }
+          const r = await api('/auth/otp/request', { method: 'POST', body: { email } });
+          email = r.email || email;
+          step2();
         });
       };
-      f.querySelector(needEmail ? '#em' : '#ph').focus();
+      f.querySelector('#em').focus();
     };
     const step2 = () => {
-      const f = gate(`<form id="g2"><h2>Code reçu par e-mail</h2><p class="muted">Envoyé à ${esc(sentTo)}. Regardez aussi dans les courriers indésirables.</p><input class="i code-input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="······"><button class="btn">Se connecter</button><button type="button" class="btn ghost" data-back>Changer de numéro</button></form>`);
+      const f = gate(`<form id="g2"><h2>Code reçu par e-mail</h2><p class="muted">Envoyé à ${esc(email)}. Regardez aussi dans les courriers indésirables.</p><input class="i code-input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="······"><button class="btn">Se connecter</button><button type="button" class="btn ghost" data-back>Changer d’adresse</button></form>`);
       f.querySelector('[data-back]').onclick = step1;
       f.querySelector('#g2').onsubmit = (e) => {
         e.preventDefault();
-        busy(e.submitter, async () => { const t = await api('/auth/otp/verify', { method: 'POST', body: { phone, code: f.querySelector('#code').value.trim() } }); setSession({ accessToken: t.accessToken, refreshToken: t.refreshToken }); boot(); });
+        busy(e.submitter, async () => { const t = await api('/auth/otp/verify', { method: 'POST', body: { email, code: f.querySelector('#code').value.trim() } }); setSession({ accessToken: t.accessToken, refreshToken: t.refreshToken }); boot(); });
       };
       f.querySelector('#code').focus();
     };
@@ -598,10 +589,10 @@
     const st = qs().get('etat') || '';
     const r = await api(`/admin/users?limit=100${q ? `&q=${encodeURIComponent(q)}` : ''}${st ? `&status=${st}` : ''}`);
     const types = { client: 'Client', seller: 'Vendeur', driver: 'Livreur' };
-    main.innerHTML = `${head('Comptes', '', `<input class="i search" data-search placeholder="Nom, téléphone ou e-mail" value="${esc(q)}" aria-label="Rechercher">${seg('etat', [['', 'Tous'], ['suspended', 'Suspendus']], st)}`)}
+    main.innerHTML = `${head('Comptes', '', `<input class="i search" data-search placeholder="Nom, e-mail ou téléphone" value="${esc(q)}" aria-label="Rechercher">${seg('etat', [['', 'Tous'], ['suspended', 'Suspendus']], st)}`)}
       <div class="panel">${table(
         [
-          { h: 'Compte', v: (u) => `<b>${esc(u.fullName || 'Sans nom')}</b><span class="sub">${esc(u.phone)}${u.email ? ` · ${esc(u.email)}` : ''}</span>` },
+          { h: 'Compte', v: (u) => `<b>${esc(u.fullName || 'Sans nom')}</b><span class="sub">${esc(u.email || '')}${u.phone ? ` · ${esc(u.phone)}` : ''}</span>` },
           { h: 'Profil', v: (u) => esc(types[u.accountType] || u.accountType) },
           { h: 'Rôles d’équipe', v: (u) => u.roles.filter((x) => !['client', 'driver'].includes(x)).map((x) => pill(x, 'wine')).join(' ') || '<span class="muted">—</span>' },
           { h: 'Inscrit', v: (u) => day(u.createdAt) },
@@ -630,7 +621,7 @@
     main.innerHTML = `${head('Équipe', 'Rôles : administrateur (tout), finance (argent, commissions), support (comptes, vérifications, litiges), modération (catalogue, avis).', '<button class="btn" data-add>Ajouter un membre</button>')}
       <div class="panel">${table(
         [
-          { h: 'Membre', v: (m) => `<b>${esc(m.name || 'Sans nom')}</b><span class="sub">${esc(m.phone)}</span>` },
+          { h: 'Membre', v: (m) => `<b>${esc(m.name || 'Sans nom')}</b><span class="sub">${esc(m.email || m.phone || '')}</span>` },
           { h: 'Rôles', v: (m) => m.roles.map((r) => `${pill(ROLES.find(([k]) => k === r)?.[1] || r, 'wine')}${m.id !== me.id ? ` <button class="btn ghost sm" data-revoke="${m.id}" data-role="${r}" aria-label="Retirer le rôle ${esc(r)}">×</button>` : ''}`).join(' ') },
           { h: 'Double vérification', v: (m) => (m.mfaEnabledAt ? pill(`Active depuis le ${day(m.mfaEnabledAt)}`, 'ok') : pill('Pas activée', 'warn')) },
           { h: '', acts: true, v: (m) => `<button class="btn ghost sm" data-grant="${m.id}">Ajouter un rôle</button>${m.mfaEnabledAt && m.id !== me.id ? `<button class="btn ghost sm" data-reset="${m.id}">Réinitialiser la double vérification</button>` : ''}` },
@@ -642,10 +633,11 @@
     main.querySelectorAll('[data-grant]').forEach((b) => (b.onclick = async () => { const v = await modal('Ajouter un rôle', '', [{ name: 'role', label: 'Rôle', type: 'select', options: ROLES }]); if (v) change(b.dataset.grant, v.role, 'grant', b); }));
     main.querySelectorAll('[data-reset]').forEach((b) => (b.onclick = async () => { const r = await reason('Réinitialiser la double vérification', 'Pour un téléphone perdu : la personne devra l’activer de nouveau à sa prochaine connexion.', 'Réinitialiser', true); if (r) busy(b, async () => { await api(`/admin/users/${b.dataset.reset}/mfa/reset`, { method: 'POST', body: { reason: r } }); toast('Double vérification réinitialisée.'); render(); }); }));
     main.querySelector('[data-add]').onclick = async (e) => {
-      const v = await modal('Ajouter un membre', 'La personne doit déjà avoir un compte KÓNÉCT (elle s’est connectée une fois).', [{ name: 'phone', label: 'Téléphone', placeholder: '01 97 12 34 56', min: 8 }, { name: 'role', label: 'Rôle', type: 'select', options: ROLES }]);
+      const v = await modal('Ajouter un membre', 'La personne doit déjà avoir un compte KÓNÉCT (elle s’est connectée une fois avec cette adresse).', [{ name: 'email', label: 'Adresse e-mail', type: 'email', placeholder: 'nom@exemple.com' }, { name: 'role', label: 'Rôle', type: 'select', options: ROLES }]);
       if (!v) return;
-      const found = (await api(`/admin/users?q=${encodeURIComponent(v.phone.replace(/\s/g, '').slice(-8))}&limit=5`)).items;
-      if (found.length !== 1) return toast(found.length ? 'Plusieurs comptes correspondent : précisez le numéro.' : 'Aucun compte avec ce numéro.', true);
+      const wanted = v.email.trim().toLowerCase();
+      const found = (await api(`/admin/users?q=${encodeURIComponent(wanted)}&limit=5`)).items.filter((u) => (u.email || '').toLowerCase() === wanted);
+      if (found.length !== 1) return toast('Aucun compte avec cette adresse : la personne doit d’abord se connecter une fois.', true);
       change(found[0].id, v.role, 'grant', e.target);
     };
   };
@@ -734,7 +726,7 @@
         ${p ? `<div class="panel"><h2>Règle de l’équipe ${pill(p.required ? 'Obligatoire' : 'Conseillée', p.required ? 'ok' : 'warn')}</h2><div class="pad"><p style="margin-top:0">${p.enrolledCount} membre(s) sur ${p.staffCount} l’ont activée.</p>
           <p class="muted small">Obligatoire : un membre qui ne l’a pas activée ne peut plus rien faire dans l’administration, ni ici ni dans l’application, tant qu’il ne l’a pas activée dans cette console.</p>
           <button class="btn ${p.required ? 'ghost' : ''}" data-policy="${p.required ? 'off' : 'on'}">${p.required ? 'Rendre facultative' : 'Rendre obligatoire pour toute l’équipe'}</button></div></div>` : ''}
-        <div class="panel"><h2>Membres sans double vérification</h2><div class="pad">${team.filter((m) => !m.mfaEnabledAt).map((m) => `<div class="doc-row"><span>${esc(m.name || m.phone)}</span>${pill(m.roles.join(', '), 'wine')}</div>`).join('') || '<p class="muted" style="margin:0">Toute l’équipe l’a activée.</p>'}</div></div>
+        <div class="panel"><h2>Membres sans double vérification</h2><div class="pad">${team.filter((m) => !m.mfaEnabledAt).map((m) => `<div class="doc-row"><span>${esc(m.name || m.email || m.phone)}</span>${pill(m.roles.join(', '), 'wine')}</div>`).join('') || '<p class="muted" style="margin:0">Toute l’équipe l’a activée.</p>'}</div></div>
         <div class="panel"><h2>Bonnes pratiques en place</h2><div class="pad"><ul style="margin:0;padding-left:18px;line-height:1.7"><li>Connexion par code reçu par e-mail, puis code de l’application d’authentification (valable 12 h par appareil).</li><li>Un même code ne sert qu’une fois ; 5 erreurs bloquent 15 minutes.</li><li>Chaque action d’administration exige le bon rôle et, pour les décisions, un motif inscrit au journal.</li><li>Les clés (FedaPay, Brevo, e-MECeF, double vérification) sont gardées chiffrées et jamais réaffichées.</li></ul></div></div>
       </div>`;
     main.querySelector('[data-policy]')?.addEventListener('click', async (e) => {

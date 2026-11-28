@@ -584,10 +584,7 @@ K.route('/bienvenue', async (root) => {
 
 /* ---------- Inscription et connexion ---------- */
 K.route('/connexion', async (root) => {
-  let phone = '';
   let email = '';
-  let sentTo = '';
-  let needEmail = false;
   let accepted = false;
   let intent = K.store.get('konect.intent');
   const steps = (n) => `<div class="progress" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${i < n ? 'done' : i === n ? 'now' : ''}"></i>`).join('')}</div>`;
@@ -598,40 +595,32 @@ K.route('/connexion', async (root) => {
     root.querySelector('[data-act=role]')?.addEventListener('click', () => K.go('#/bienvenue'));
   };
   const step1 = () => {
-    shell(1, `<h1>${intent ? 'Votre numéro' : 'Connexion'}</h1><p class="muted">${needEmail ? 'Première connexion avec ce numéro : indiquez votre adresse e-mail. Le code y sera envoyé, aujourd’hui et à chaque connexion.' : 'Nous vous envoyons un code par e-mail. Pas de mot de passe à retenir.'}</p>
-      <form id="f1"><label class="f" for="ph">Numéro de téléphone</label><div class="phone"><span>+229</span><input class="i" id="ph" inputmode="tel" autocomplete="tel" placeholder="01 97 12 34 56" required value="${K.esc(phone)}"></div>
-      ${needEmail ? `<label class="f" for="em">Adresse e-mail</label><input class="i" id="em" type="email" inputmode="email" autocomplete="email" placeholder="vous@exemple.com" required value="${K.esc(email)}">` : ''}
-      <label class="consent"><input type="checkbox" id="terms" required><span>J’accepte les <a href="cgu.html" target="_blank" rel="noopener">conditions d’utilisation</a> et la <a href="confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label>
+    shell(1, `<h1>${intent ? 'Votre adresse e-mail' : 'Connexion'}</h1><p class="muted">Nous vous envoyons un code par e-mail. Pas de mot de passe à retenir : si vous n’avez pas encore de compte, il est créé avec cette adresse.</p>
+      <form id="f1"><label class="f" for="em">Adresse e-mail</label><input class="i" id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="vous@exemple.com" required value="${K.esc(email)}">
+      <label class="consent"><input type="checkbox" id="terms" required ${accepted ? 'checked' : ''}><span>J’accepte les <a href="cgu.html" target="_blank" rel="noopener">conditions d’utilisation</a> et la <a href="confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label>
       <button class="btn block" style="margin-top:18px">Recevoir le code</button></form>`);
     root.querySelector('[data-act=prev]').onclick = () => K.go('#/bienvenue');
     root.querySelector('#f1').onsubmit = (e) => {
       e.preventDefault();
-      phone = root.querySelector('#ph').value;
-      email = root.querySelector('#em')?.value.trim() || '';
+      email = root.querySelector('#em').value.trim();
       accepted = root.querySelector('#terms').checked;
       K.busy(e.submitter, async () => {
-        try {
-          const r = await K.api('/auth/otp/request', { method: 'POST', body: { phone, ...(email && { email }) } });
-          sentTo = r.email || email;
-          step2();
-        } catch (err) {
-          // Premier passage avec ce numéro : on demande l'adresse où envoyer le code.
-          if (err.code === 'EMAIL_REQUIRED') { needEmail = true; step1(); root.querySelector('#terms').checked = accepted; root.querySelector('#em').focus(); return; }
-          throw err;
-        }
+        const r = await K.api('/auth/otp/request', { method: 'POST', body: { email } });
+        email = r.email || email;
+        step2();
       });
     };
   };
   const step2 = () => {
-    shell(2, `<h1>Entrez le code</h1><p class="muted">Envoyé par e-mail à ${K.esc(sentTo)}. Il expire dans 5 minutes. Pensez à regarder dans les courriers indésirables.</p>
+    shell(2, `<h1>Entrez le code</h1><p class="muted">Envoyé à ${K.esc(email)}. Il expire dans 5 minutes. Pensez à regarder dans les courriers indésirables.</p>
       <form id="f2"><input class="i code-input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required aria-label="Code à 6 chiffres">
-      <button class="btn block" style="margin-top:18px">Valider</button></form><button class="link" id="again" style="margin-top:16px">Changer de numéro ou renvoyer le code</button>`);
+      <button class="btn block" style="margin-top:18px">Valider</button></form><button class="link" id="again" style="margin-top:16px">Changer d’adresse ou renvoyer le code</button>`);
     root.querySelector('[data-act=prev]').onclick = step1;
     root.querySelector('#again').onclick = step1;
     root.querySelector('#f2').onsubmit = (e) => {
       e.preventDefault();
       K.busy(e.submitter, async () => {
-        const r = await K.api('/auth/otp/verify', { method: 'POST', body: { phone, code: root.querySelector('#code').value, acceptTerms: accepted } });
+        const r = await K.api('/auth/otp/verify', { method: 'POST', body: { email, code: root.querySelector('#code').value, acceptTerms: accepted } });
         K.setSession({ accessToken: r.accessToken, refreshToken: r.refreshToken });
         K.store.del('konect.space');
         await K.loadMe();
@@ -643,6 +632,8 @@ K.route('/connexion', async (root) => {
   const step3 = () => {
     shell(3, `<h1>${intent ? 'Votre nom' : 'Terminez votre inscription'}</h1><p class="muted">${intent === 'seller' ? 'Les clients verront ce nom à côté de votre boutique.' : intent === 'driver' ? 'Les boutiques et les clients verront ce nom pendant vos courses.' : 'Les boutiques et les livreurs verront ce nom.'}</p>
       <form id="f3"><label class="f" for="nm">Prénom et nom</label><input class="i" id="nm" autocomplete="name" required minlength="2" value="${K.esc(K.me?.fullName || '')}">
+      <label class="f" for="ph">Numéro de téléphone</label><div class="phone"><span>+229</span><input class="i" id="ph" inputmode="tel" autocomplete="tel" placeholder="01 97 12 34 56" required value="${K.esc((K.me?.phone || '').replace(/^\+229\s?/, ''))}"></div>
+      <p class="muted small" style="margin:6px 0 0">Pour Mobile Money, et pour que la boutique et le livreur puissent vous joindre.</p>
       ${intent ? '' : `<label class="f">Vous êtes</label><div class="seg" id="who">${Object.entries(K.PROFILES).map(([k, p]) => `<button type="button" data-k="${k}">${p.label}</button>`).join('')}</div>`}
       <button class="btn block" style="margin-top:18px">Créer mon compte</button></form>`);
     root.querySelector('[data-act=prev]').onclick = () => K.go('#/bienvenue');
@@ -651,7 +642,7 @@ K.route('/connexion', async (root) => {
       e.preventDefault();
       if (!intent) return K.toast('Choisissez votre profil : client, vendeur ou livreur.', true);
       K.busy(e.submitter, async () => {
-        await K.api('/me', { method: 'PATCH', body: { fullName: root.querySelector('#nm').value, accountType: intent } });
+        await K.api('/me', { method: 'PATCH', body: { fullName: root.querySelector('#nm').value, phone: root.querySelector('#ph').value, accountType: intent } });
         await K.loadMe();
         K.store.del('konect.intent');
         K.store.del('konect.space');
@@ -694,7 +685,7 @@ K.route('/compte', async (root) => {
   const initials = (me.fullName || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   root.innerHTML = K.layout({
     title: 'Compte',
-    body: `<div class="card glass profile"><div class="avatar">${K.esc(initials)}</div><div class="grow"><div class="name">${K.esc(me.fullName || 'Sans nom')}</div><div class="muted small">${K.esc(me.phone)}</div>${me.email ? `<div class="muted small">${K.esc(me.email)}</div>` : ''}<span class="tag soft" style="margin-top:6px">${K.icon[K.PROFILES[me.accountType]?.icon || 'user']}${K.PROFILES[me.accountType]?.account || 'Compte'}</span></div><button class="btn sm quiet" data-act="name">Modifier</button></div>
+    body: `<div class="card glass profile"><div class="avatar">${K.esc(initials)}</div><div class="grow"><div class="name">${K.esc(me.fullName || 'Sans nom')}</div><div class="muted small">${K.esc(me.email || '')}</div>${me.phone ? `<div class="muted small">${K.esc(me.phone)}</div>` : ''}<span class="tag soft" style="margin-top:6px">${K.icon[K.PROFILES[me.accountType]?.icon || 'user']}${K.PROFILES[me.accountType]?.account || 'Compte'}</span></div><button class="btn sm quiet" data-act="name">Modifier</button></div>
       ${me.status === 'suspended' ? `<div class="banner warn" style="margin-top:12px">Compte suspendu : ${K.esc(me.suspendedReason)}</div>` : ''}
       ${spaces.length > 1 ? `<div class="section"><div class="section-head"><h3>Mes espaces</h3></div><div class="list">${spaces
         .map((k) => `<a class="li" href="${K.HOME[k]}" data-space="${k}"><div class="grow"><div class="t">${K.esc(names[k][0])}</div><div class="s">${K.esc(names[k][1])}</div></div>${K.space() === k ? '<span class="tag soft">Ouvert</span>' : K.icon.chev}</a>`)
@@ -709,12 +700,19 @@ K.route('/compte', async (root) => {
       <button class="link danger-link" data-act="delete" style="margin:18px auto 0;display:block">Supprimer mon compte</button>`,
   });
   root.querySelectorAll('[data-space]').forEach((a) => a.addEventListener('click', () => K.setSpace(a.dataset.space)));
-  root.querySelector('[data-act=name]').onclick = async () => {
-    const v = await K.prompt('Votre nom', 'Prénom et nom', { placeholder: me.fullName || '' });
-    if (v) K.busy(null, async () => { await K.api('/me', { method: 'PATCH', body: { fullName: v } }); K.go(location.hash); });
+  root.querySelector('[data-act=name]').onclick = () => {
+    K.sheet(`<h2>Mon profil</h2><form id="pf"><label class="f" for="pn">Prénom et nom</label><input class="i" id="pn" required minlength="2" value="${K.esc(me.fullName || '')}">
+      <label class="f" for="pp">Numéro de téléphone (Mobile Money)</label><div class="phone"><span>+229</span><input class="i" id="pp" inputmode="tel" required value="${K.esc((me.phone || '').replace(/^\+229\s?/, ''))}"></div>
+      <p class="muted small" style="margin:6px 0 0">Adresse de connexion : ${K.esc(me.email || '')}. Pour la changer, contactez l’équipe KÓNÉCT.</p>
+      <div class="btns" style="margin-top:16px"><button type="button" class="btn ghost" data-close>Annuler</button><button class="btn">Enregistrer</button></div></form>`, (el, close) => {
+      el.querySelector('#pf').onsubmit = (e) => {
+        e.preventDefault();
+        K.busy(e.submitter, async () => { await K.api('/me', { method: 'PATCH', body: { fullName: el.querySelector('#pn').value.trim(), phone: el.querySelector('#pp').value } }); close(); K.go(location.hash); });
+      };
+    });
   };
   root.querySelector('[data-act=logout]').onclick = async () => {
-    if (!(await K.confirm('Se déconnecter ?', 'Vous pourrez vous reconnecter avec votre numéro.', 'Se déconnecter'))) return;
+    if (!(await K.confirm('Se déconnecter ?', 'Vous pourrez vous reconnecter avec votre adresse e-mail.', 'Se déconnecter'))) return;
     await K.api('/auth/logout', { method: 'POST', body: { refreshToken: K.session.refreshToken } }).catch(() => null);
     K.setSession(null); K.me = null;
     ['konect.space', 'konect.shop', 'konect.intent', 'konect.address', 'konect.after'].forEach(K.store.del);

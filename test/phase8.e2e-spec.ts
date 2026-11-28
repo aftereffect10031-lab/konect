@@ -22,10 +22,10 @@ describe('Pages légales, suppression de compte, facturation entreprise, attribu
   const http = () => ctx.http();
 
   const signIn = async (local: string, acceptTerms: boolean) => {
-    await http().post('/v1/auth/otp/request').send({ phone: local, email: emailFor(local) }).expect(202);
+    await http().post('/v1/auth/otp/request').send({ email: emailFor(local) }).expect(202);
     const res = await http()
       .post('/v1/auth/otp/verify')
-      .send({ phone: local, code: ctx.lastCode(local), acceptTerms })
+      .send({ email: emailFor(local), code: ctx.lastCode(local), acceptTerms })
       .expect(200);
     return { res: res.body, auth: { Authorization: `Bearer ${res.body.accessToken}` } };
   };
@@ -238,7 +238,7 @@ describe('Pages légales, suppression de compte, facturation entreprise, attribu
       expect(withMail).toMatchObject({ status: 'invited', emailSent: true });
       const mail = [...ConsoleMailProvider.outbox].reverse().find((m) => m.to === 'koffi@exemple.bj');
       expect(mail?.subject).toBe('Karité & Co vous invite dans son équipe sur KÓNÉCT');
-      expect(mail?.text).toMatch(/\+229 01 97 80 00 53.*https:\/\/konect\.example\/app\//);
+      expect(mail?.text).toMatch(/https:\/\/konect\.example\/app\/.*\+229 01 97 80 00 53/);
     });
 
     it('le propriétaire transmet la boutique à un membre actif et devient gérant', async () => {
@@ -274,11 +274,11 @@ describe('Pages légales, suppression de compte, facturation entreprise, attribu
       expect((await http().post('/v1/me/delete').set(leaver.auth).send({ confirm: 'SUPPRIMER' }).expect(200)).body).toEqual({ deleted: true });
       await http().get('/v1/me').set(leaver.auth).expect(401);
       await http().post('/v1/auth/refresh').send({ refreshToken: leaver.refreshToken }).expect(401);
-      const [u] = await ctx.query<{ phone: string; full_name: string | null; deleted_at: string }>('select phone, full_name, deleted_at from users where id = $1', [leaver.userId]);
-      expect(u).toMatchObject({ phone: `supprime:${leaver.userId}`, full_name: null });
+      const [u] = await ctx.query<{ phone: string | null; email: string | null; full_name: string | null; deleted_at: string }>('select phone, email, full_name, deleted_at from users where id = $1', [leaver.userId]);
+      expect(u).toMatchObject({ phone: null, email: null, full_name: null });
       expect(u.deleted_at).toBeTruthy();
       expect(await ctx.query('select 1 from addresses where user_id = $1', [leaver.userId])).toHaveLength(0);
-      // Le même numéro peut ouvrir un nouveau compte, vierge.
+      // La même adresse et le même numéro peuvent ouvrir un nouveau compte, vierge.
       const again = await ctx.login('0197800040');
       expect(again.userId).not.toBe(leaver.userId);
     });
@@ -304,12 +304,12 @@ describe('Pages légales, suppression de compte, facturation entreprise, attribu
 
   describe('conservation des données', () => {
     it('efface les codes de connexion et les notifications arrivés au bout de leur durée de conservation', async () => {
-      await ctx.query("update otp_challenges set created_at = now() - interval '40 days' where phone = $1", [e164('0197800003')]);
+      await ctx.query("update otp_challenges set created_at = now() - interval '40 days' where email = $1", [emailFor('0197800003')]);
       await ctx.query("update notifications set created_at = now() - interval '400 days' where user_id = $1", [owner.userId]);
       const out = await ctx.app.get(RetentionService).purge();
       expect(out.otp).toBeGreaterThan(0);
       expect(out.notifications).toBeGreaterThan(0);
-      expect(await ctx.query('select 1 from otp_challenges where phone = $1', [e164('0197800003')])).toHaveLength(0);
+      expect(await ctx.query('select 1 from otp_challenges where email = $1', [emailFor('0197800003')])).toHaveLength(0);
       expect(await ctx.query('select 1 from orders')).not.toHaveLength(0);
     });
   });
@@ -377,10 +377,12 @@ describe('Hébergement sans disque durable (Render)', () => {
 
   it('nomme le premier administrateur au démarrage, une seule fois', async () => {
     expect(await ensureFirstAdmin(ctx.env.DATABASE_URL, '', undefined)).toBe('skipped');
-    await expect(ensureFirstAdmin(ctx.env.DATABASE_URL, '12', emailFor('0197800091'))).rejects.toThrow(/FIRST_ADMIN_PHONE invalide/);
-    await expect(ensureFirstAdmin(ctx.env.DATABASE_URL, '0197800091', undefined)).rejects.toThrow(/FIRST_ADMIN_EMAIL/);
-    expect(await ensureFirstAdmin(ctx.env.DATABASE_URL, '01 97 80 00 91', emailFor('0197800091'))).toBe('granted');
-    expect(await ensureFirstAdmin(ctx.env.DATABASE_URL, '0197800092', emailFor('0197800092'))).toBe('exists');
+    await expect(ensureFirstAdmin(ctx.env.DATABASE_URL, 'pas-une-adresse')).rejects.toThrow(/FIRST_ADMIN_EMAIL invalide/);
+    await expect(ensureFirstAdmin(ctx.env.DATABASE_URL, emailFor('0197800091'), '12')).rejects.toThrow(/FIRST_ADMIN_PHONE invalide/);
+    expect(await ensureFirstAdmin(ctx.env.DATABASE_URL, emailFor('0197800091'), '01 97 80 00 91')).toBe('granted');
+    expect(await ensureFirstAdmin(ctx.env.DATABASE_URL, emailFor('0197800092'))).toBe('exists');
+    const [row] = await ctx.query<{ phone: string }>('select phone from users where email = $1', [emailFor('0197800091')]);
+    expect(row.phone).toBe(e164('0197800091'));
     const admin = await ctx.login('0197800091');
     await ctx.http().get('/v1/admin/reports/summary').set(admin.auth).expect(200);
   });
@@ -393,13 +395,13 @@ describe('Mise en place sans service d’e-mail (production)', () => {
   });
   afterAll(async () => ctx?.close());
 
-  it('écrit le code du premier administrateur dans le journal et refuse les autres numéros', async () => {
+  it('écrit le code du premier administrateur dans le journal et refuse les autres adresses', async () => {
     const before = ConsoleMailProvider.outbox.length;
-    await ctx.http().post('/v1/auth/otp/request').send({ phone: '0197800095', email: 'admin@exemple.bj' }).expect(202);
-    const r = await ctx.http().post('/v1/auth/otp/request').send({ phone: '0197800096', email: emailFor('0197800096') }).expect(503);
+    await ctx.http().post('/v1/auth/otp/request').send({ email: 'admin@exemple.bj' }).expect(202);
+    const r = await ctx.http().post('/v1/auth/otp/request').send({ email: emailFor('0197800096') }).expect(503);
     expect(r.body.error.code).toBe('EMAIL_NOT_CONFIGURED');
     // Rien n'est gardé en mémoire en production : le code n'est que dans le journal.
     expect(ConsoleMailProvider.outbox.length).toBe(before);
-    expect(await ctx.query('select 1 from otp_challenges where phone = $1', [e164('0197800096')])).toHaveLength(0);
+    expect(await ctx.query('select 1 from otp_challenges where email = $1', [emailFor('0197800096')])).toHaveLength(0);
   });
 });

@@ -45,12 +45,13 @@ services:
         value: 'true'
       - key: LOG_LEVEL
         value: info
-      # À saisir à la création : votre numéro et votre adresse e-mail (ce compte devient administrateur),
-      # puis Brevo pour envoyer les codes de connexion par e-mail. Laissez Brevo vide si vous ne l'avez pas encore :
-      # en attendant, votre code s'affiche dans Logs, sur Render, et les autres comptes ne peuvent pas se connecter.
-      - key: FIRST_ADMIN_PHONE
-        sync: false
+      # À saisir à la création. FIRST_ADMIN_EMAIL : votre adresse e-mail, ce compte devient administrateur
+      # (FIRST_ADMIN_PHONE, facultatif : votre numéro). Puis Brevo, pour envoyer les codes de connexion par e-mail.
+      # Laissez Brevo vide si vous ne l'avez pas encore : votre code s'affiche alors dans Logs, sur Render,
+      # et les autres comptes ne peuvent pas encore se connecter.
       - key: FIRST_ADMIN_EMAIL
+        sync: false
+      - key: FIRST_ADMIN_PHONE
         sync: false
       - key: BREVO_API_KEY
         sync: false

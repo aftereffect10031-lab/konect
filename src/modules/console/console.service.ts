@@ -90,7 +90,7 @@ export class ConsoleService {
       .insert(staffMfa)
       .values({ userId: user.id, secret: sealed })
       .onConflictDoUpdate({ target: staffMfa.userId, set: { secret: sealed, lastStep: 0 } });
-    return { secret, otpauthUrl: otpauthUrl(secret, formatBeninPhone(user.phone)) };
+    return { secret, otpauthUrl: otpauthUrl(secret, user.email || formatBeninPhone(user.phone) || user.id) };
   }
 
   private guardAttempts(userId: string) {
@@ -184,15 +184,15 @@ export class ConsoleService {
 
   async team() {
     const rows = await this.db
-      .select({ id: users.id, name: users.fullName, phone: users.phone, status: users.status, role: userRoles.role, mfa: staffMfa.enabledAt })
+      .select({ id: users.id, name: users.fullName, phone: users.phone, email: users.email, status: users.status, role: userRoles.role, mfa: staffMfa.enabledAt })
       .from(userRoles)
       .innerJoin(users, eq(users.id, userRoles.userId))
       .leftJoin(staffMfa, eq(staffMfa.userId, users.id))
       .where(inArray(userRoles.role, [...STAFF_ROLES]))
       .orderBy(users.fullName);
-    const byUser = new Map<string, { id: string; name: string | null; phone: string; status: string; roles: string[]; mfaEnabledAt: Date | null }>();
+    const byUser = new Map<string, { id: string; name: string | null; phone: string | null; email: string | null; status: string; roles: string[]; mfaEnabledAt: Date | null }>();
     for (const r of rows) {
-      const u = byUser.get(r.id) ?? { id: r.id, name: r.name, phone: formatBeninPhone(r.phone), status: r.status, roles: [], mfaEnabledAt: r.mfa };
+      const u = byUser.get(r.id) ?? { id: r.id, name: r.name, phone: formatBeninPhone(r.phone), email: r.email, status: r.status, roles: [] as string[], mfaEnabledAt: r.mfa };
       u.roles.push(r.role);
       byUser.set(r.id, u);
     }

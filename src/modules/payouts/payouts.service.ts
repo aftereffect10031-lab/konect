@@ -252,6 +252,7 @@ export class PayoutsService implements OnModuleInit, OnModuleDestroy {
   /** Retrait de l'argent remboursé d'un client, toujours vers le numéro de son compte. */
   async clientWithdraw(user: AuthUser, amount: number, method: (typeof PAYOUT_METHODS)[number], ip: string | null) {
     const [u] = await this.db.select({ phone: users.phone, fullName: users.fullName }).from(users).where(eq(users.id, user.id));
+    if (!u.phone) throw Errors.badRequest('PHONE_REQUIRED', 'Ajoutez d’abord votre numéro Mobile Money dans votre compte.');
     const name = (u.fullName ?? '').trim();
     return this.request({ type: 'client', userId: user.id }, user, { amount, method, phone: u.phone, recipientName: name.length >= 2 ? name : 'Client KÓNÉCT' }, ip);
   }

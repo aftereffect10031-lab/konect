@@ -1,3 +1,4 @@
+import { Errors } from '../../common/errors';
 import { requireAccountType, requireTerms } from '../../common/account-type';
 import {
   Body,
@@ -55,6 +56,7 @@ export class ShopsController {
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateShopDto, @ClientIp() ip: string | null) {
     requireAccountType(user, 'seller');
     requireTerms(user);
+    if (!user.phone) throw Errors.badRequest('PHONE_REQUIRED', 'Ajoutez d’abord votre numéro de téléphone dans votre compte.');
     return this.shops.create(user.id, user.phone, dto, ip);
   }
 

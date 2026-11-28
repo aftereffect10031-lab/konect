@@ -1,22 +1,16 @@
 import { IsBoolean, IsOptional, IsString, Length, Matches } from 'class-validator';
 
 export class RequestOtpDto {
-  /** Numéro béninois, par exemple 01 97 12 34 56 */
-  @IsString()
-  @Length(8, 25)
-  phone: string;
-
-  /** Adresse e-mail où recevoir le code : obligatoire à la première connexion, ignorée ensuite (le code part à l'adresse du compte). */
-  @IsOptional()
+  /** Adresse e-mail : le code de connexion y est envoyé ; le compte est créé au premier code validé */
   @IsString()
   @Length(3, 254)
-  email?: string;
+  email: string;
 }
 
 export class VerifyOtpDto {
   @IsString()
-  @Length(8, 25)
-  phone: string;
+  @Length(3, 254)
+  email: string;
 
   /** Code reçu par e-mail, 6 chiffres */
   @Matches(/^\d{6}$/, { message: 'Le code compte 6 chiffres.' })

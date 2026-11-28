@@ -10,6 +10,12 @@ export class UpdateMeDto {
   @Length(2, 80)
   fullName?: string;
 
+  /** Numéro de téléphone béninois (Mobile Money, livraisons) : demandé à l'inscription */
+  @IsOptional()
+  @IsString()
+  @Length(8, 25)
+  phone?: string;
+
   /**
    * Profil choisi à l'inscription : client, vendeur (seller) ou livreur (driver).
    * Modifiable tant que le compte n'a encore rien fait avec son profil actuel.

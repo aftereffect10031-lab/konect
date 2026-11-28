@@ -227,8 +227,8 @@ export class ShopsService {
       }
       return row;
     });
-    // Numéro encore sans compte : un e-mail l'invite à se connecter (si l'adresse est donnée) ;
-    // l'invitation s'active à sa première connexion avec ce numéro.
+    // Numéro encore sans compte : un e-mail l'invite à s'inscrire (si l'adresse est donnée) ;
+    // l'invitation s'active quand un compte indique ce numéro dans son profil.
     let emailSent = false;
     const to = normalizeEmail(dto.email);
     if (!existingUser && to) {
@@ -241,8 +241,8 @@ export class ShopsService {
             'Bonjour,',
             '',
             `${shop.name} vous invite à rejoindre son équipe sur KÓNÉCT.`,
-            `Connectez-vous avec le numéro ${formatBeninPhone(phone)} et cette adresse e-mail${link ? ` : ${link}` : ' dans l’application KÓNÉCT.'}`,
-            'La boutique apparaîtra dans votre compte dès la première connexion.',
+            `Créez votre compte avec cette adresse e-mail${link ? ` : ${link}` : ' dans l’application KÓNÉCT'}, puis indiquez le numéro ${formatBeninPhone(phone)} dans votre profil.`,
+            'La boutique apparaîtra alors dans votre compte.',
           ].join('\n'),
         });
         emailSent = true;

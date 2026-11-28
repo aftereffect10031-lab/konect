@@ -98,10 +98,10 @@ describe('E-mails des codes de connexion (Brevo)', () => {
       const res = await ctx
         .http()
         .post('/v1/auth/otp/request')
-        .send({ phone: '0197700009', email: emailFor('0197700009') })
+        .send({ email: emailFor('0197700009') })
         .expect(502);
       expect(res.body.error).toMatchObject({ code: 'EMAIL_SEND_FAILED', details: { providerStatus: 401, providerCode: 'unauthorized' } });
-      expect(await ctx.query("select 1 from otp_challenges where phone = '+2290197700009'")).toHaveLength(0);
+      expect(await ctx.query('select 1 from otp_challenges where email = $1', [emailFor('0197700009')])).toHaveLength(0);
     } finally {
       fake.failWith = null;
     }
@@ -117,7 +117,7 @@ describe('E-mails des codes de connexion (Brevo)', () => {
       .expect(409);
     const r = await ctx.http().post(`/v1/admin/users/${u.userId}/email`).set(adminAuth).send({ email: 'Nouvelle@Exemple.bj', reason: 'Adresse perdue, identité vérifiée' }).expect(200);
     expect(r.body.email).toBe('nouvelle@exemple.bj');
-    await ctx.http().post('/v1/auth/otp/request').send({ phone: '0197700010' }).expect(202);
+    await ctx.http().post('/v1/auth/otp/request').send({ email: 'nouvelle@exemple.bj' }).expect(202);
     expect(fake.received.at(-1)!.body.to).toEqual([{ email: 'nouvelle@exemple.bj' }]);
     const found = (await ctx.http().get('/v1/admin/users?q=nouvelle@').set(adminAuth).expect(200)).body.items;
     expect(found.map((x: { id: string }) => x.id)).toContain(u.userId);

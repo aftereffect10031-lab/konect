@@ -114,7 +114,7 @@ if [ "$up" != 1 ]; then
   docker compose logs --tail 60 api migrate
   fail "Le serveur ne répond pas : voyez le journal ci-dessus."
 fi
-docker compose exec -T api node dist/db/grant-role.js "$KONECT_FIRST_ADMIN" admin "$KONECT_FIRST_ADMIN_EMAIL"
+docker compose exec -T api node dist/db/grant-role.js "$KONECT_FIRST_ADMIN_EMAIL" admin "$KONECT_FIRST_ADMIN"
 
 say "7/7 Sauvegarde chaque nuit"
 chmod +x sauvegarde.sh mettre-a-jour.sh administrateur.sh application-android.sh
@@ -132,8 +132,8 @@ KÓNÉCT est en ligne :
   Console          https://$DOMAIN/console
 
 À faire maintenant :
-  1. Sur un ordinateur, ouvrez https://$DOMAIN/console et connectez-vous avec le $KONECT_FIRST_ADMIN :
-     le code arrive à $KONECT_FIRST_ADMIN_EMAIL. Sans Brevo, lisez-le ici :
+  1. Sur un ordinateur, ouvrez https://$DOMAIN/console et connectez-vous avec $KONECT_FIRST_ADMIN_EMAIL :
+     le code arrive à cette adresse. Sans Brevo, lisez-le ici :
      cd $(pwd) && sudo docker compose logs api | grep -i 'premier administrateur'
      Activez la double vérification (application Google Authenticator ou équivalente).
   2. Dans la console, Réglages : clés FedaPay, tarif de livraison, taux de commission.

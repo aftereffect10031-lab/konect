@@ -17,7 +17,7 @@ Ne mettez **jamais** dans GitHub de fichier `.env`, de mot de passe ni le dossie
 1. Si vous avez déjà créé des services à la main (Static Site, Web Service sans base), supprimez-les : ils ne sont pas réglés pour KÓNÉCT.
 2. Render > **New** > **Blueprint** > choisissez votre dépôt. Render lit `render.yaml` et affiche ce qu'il va créer : la base `konect-db` et le service `konect`.
 3. Il vous demande quelques valeurs :
-   - **FIRST_ADMIN_PHONE** et **FIRST_ADMIN_EMAIL** : votre numéro (ex. `0197123456`) et votre adresse e-mail. Ce compte devient administrateur au premier démarrage ; vos codes de connexion arriveront à cette adresse.
+   - **FIRST_ADMIN_EMAIL** : votre adresse e-mail. Ce compte devient administrateur au premier démarrage ; c'est avec elle que vous vous connectez. **FIRST_ADMIN_PHONE** (facultatif) : votre numéro, ex. `0197123456`.
    - **BREVO_API_KEY** et **EMAIL_FROM** : la clé d'API Brevo et l'adresse d'expédition vérifiée chez Brevo, pour envoyer les codes de connexion par e-mail. Laissez vide si vous ne les avez pas encore (voir l'étape 4).
 4. Validez. Render fabrique le serveur (5 à 10 minutes la première fois), prépare la base, puis démarre. Suivez l'avancement dans l'onglet **Logs** du service `konect` : la ligne `Nest application successfully started` veut dire que c'est prêt.
 
@@ -40,7 +40,7 @@ Votre adresse est affichée en haut du service `konect` sur Render, par exemple 
 
 ## 4. Première connexion à la console
 
-On se connecte avec son **numéro de téléphone** ; le **code arrive par e-mail**, à l'adresse du compte. À la première connexion d'un nouveau numéro, l'application demande l'adresse e-mail où envoyer le code.
+On s'inscrit et on se connecte avec son **adresse e-mail** : un code y arrive, il suffit de le saisir (pas de mot de passe). Le compte est créé au premier code validé ; l'application demande ensuite le nom, le **numéro de téléphone** (Mobile Money, livraisons) et le profil (client, vendeur ou livreur).
 
 - **Avec Brevo** : vous recevez le code dans votre boîte e-mail (regardez aussi les courriers indésirables).
 - **Sans Brevo pour l'instant** : demandez le code dans la console, puis ouvrez Render > service `konect` > **Logs** : la ligne « E-mail non configuré : message pour le premier administrateur … » vous donne le code. Seul le premier administrateur peut se connecter ainsi ; les autres doivent attendre que les e-mails soient réglés. Réglez-les ensuite dans la console : **Réglages > E-mails**.
@@ -78,5 +78,5 @@ Sur Render, le script `application-android.sh` ne peut pas tourner. Deux possibi
 | `/v1/health` ne répond pas | Regardez **Logs** : une ligne « Configuration invalide » dit quel réglage manque. |
 | « L'envoi des e-mails n'est pas encore configuré » | Brevo n'est pas renseigné : seul le premier administrateur peut se connecter (code dans Logs). |
 | Le code n'arrive pas | Regardez les courriers indésirables ; dans Brevo, vérifiez l'adresse d'expédition et **Transactional > Logs**. La console peut envoyer un e-mail de test (Réglages > E-mails). |
-| Quelqu'un n'a plus accès à son e-mail | Console > Comptes > « E-mail » : changez l'adresse après avoir vérifié son identité. |
+| Quelqu'un n'a plus accès à son e-mail | Console > Comptes > « E-mail » : changez l'adresse de son compte après avoir vérifié son identité. |
 | Le déploiement échoue pendant la fabrication | Vérifiez que `Dockerfile`, `package.json`, `package-lock.json`, `src/`, `web/` et `drizzle/` sont bien dans le dépôt. |

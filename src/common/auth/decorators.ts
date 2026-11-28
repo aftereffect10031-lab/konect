@@ -9,7 +9,9 @@ export const ALLOW_SUSPENDED = 'konect:allowSuspended';
 
 export interface AuthUser {
   id: string;
-  phone: string;
+  /** Numéro du compte, renseigné à l'inscription (null tant que le profil n'est pas complété) */
+  phone: string | null;
+  email?: string | null;
   roles: GlobalRole[];
   status: 'active' | 'suspended';
   accountType: AccountType;

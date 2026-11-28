@@ -21,8 +21,8 @@ describe('Mon compte et mes adresses', () => {
 
   describe('profil du compte (client, vendeur, livreur)', () => {
     it('donne le profil client par défaut, dès la connexion', async () => {
-      await ctx.http().post('/v1/auth/otp/request').send({ phone: '0197100003', email: emailFor('0197100003') }).expect(202);
-      const res = await ctx.http().post('/v1/auth/otp/verify').send({ phone: '0197100003', code: ctx.lastCode('0197100003') }).expect(200);
+      await ctx.http().post('/v1/auth/otp/request').send({ email: emailFor('0197100003') }).expect(202);
+      const res = await ctx.http().post('/v1/auth/otp/verify').send({ email: emailFor('0197100003'), code: ctx.lastCode('0197100003') }).expect(200);
       expect(res.body.user).toMatchObject({ accountType: 'client', profileComplete: false });
     });
 

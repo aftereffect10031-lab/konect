@@ -70,7 +70,7 @@ describe('Administration', () => {
       const me = await ctx.http().get('/v1/me').set(client.auth).expect(200);
       expect(me.body).toMatchObject({ status: 'suspended', suspendedReason: 'Signalements répétés de non-paiement' });
       expect((await ctx.http().post('/v1/auth/refresh').send({ refreshToken: clientRefresh }).expect(401)).body.error.code).toBe('TOKEN_REUSED');
-      expect((await ctx.http().post('/v1/auth/otp/request').send({ phone: '0197500005', email: emailFor('0197500005') }).expect(403)).body.error.code).toBe('ACCOUNT_SUSPENDED');
+      expect((await ctx.http().post('/v1/auth/otp/request').send({ email: emailFor('0197500005') }).expect(403)).body.error.code).toBe('ACCOUNT_SUSPENDED');
       expect((await post(support, `/v1/admin/users/${client.userId}/suspend`, { reason: 'Encore une fois' }).expect(409)).body.error.code).toBe('ALREADY_SUSPENDED');
     });
 

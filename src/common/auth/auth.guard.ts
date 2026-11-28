@@ -40,7 +40,7 @@ export class AuthGuard implements CanActivate {
     if (!payload.sub || payload.typ !== 'access') throw new AppError(401, 'TOKEN_INVALID', 'Jeton non reconnu.');
 
     const [user] = await this.db
-      .select({ id: users.id, phone: users.phone, status: users.status, suspendedReason: users.suspendedReason, accountType: users.accountType, deletedAt: users.deletedAt, termsAcceptedAt: users.termsAcceptedAt })
+      .select({ id: users.id, phone: users.phone, email: users.email, status: users.status, suspendedReason: users.suspendedReason, accountType: users.accountType, deletedAt: users.deletedAt, termsAcceptedAt: users.termsAcceptedAt })
       .from(users)
       .where(eq(users.id, payload.sub))
       .limit(1);
@@ -48,7 +48,7 @@ export class AuthGuard implements CanActivate {
     const roles = (await this.db.select({ role: userRoles.role }).from(userRoles).where(eq(userRoles.userId, user.id))).map(
       (r) => r.role as GlobalRole,
     );
-    req.user = { id: user.id, phone: user.phone, roles, status: user.status as AuthUser['status'], accountType: user.accountType as AuthUser['accountType'], familyId: payload.fam ?? null, termsAccepted: Boolean(user.termsAcceptedAt) };
+    req.user = { id: user.id, phone: user.phone, email: user.email, roles, status: user.status as AuthUser['status'], accountType: user.accountType as AuthUser['accountType'], familyId: payload.fam ?? null, termsAccepted: Boolean(user.termsAcceptedAt) };
 
     if (user.status === 'suspended' && !this.reflector.getAllAndOverride<boolean>(ALLOW_SUSPENDED, targets)) {
       throw new AppError(403, 'ACCOUNT_SUSPENDED', 'Votre compte est suspendu.', { reason: user.suspendedReason });

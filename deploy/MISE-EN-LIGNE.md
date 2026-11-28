@@ -40,7 +40,7 @@ cd /opt/konect
 sudo bash deploy/installer.sh
 ```
 
-Le script vous demande : le nom de domaine, le numéro et l'adresse e-mail du premier administrateur, puis la clé Brevo et l'adresse d'expédition (facultatives). Il propose aussi de construire l'application Android (répondez oui). Il fait ensuite le reste, en 5 à 15 minutes :
+Le script vous demande : le nom de domaine, l'adresse e-mail et le numéro du premier administrateur, puis la clé Brevo et l'adresse d'expédition (facultatives). Il propose aussi de construire l'application Android (répondez oui). Il fait ensuite le reste, en 5 à 15 minutes :
 - installer Docker ;
 - créer les secrets ;
 - construire l'application Android et sa clé de signature ;
@@ -48,7 +48,7 @@ Le script vous demande : le nom de domaine, le numéro et l'adresse e-mail du pr
 - donner le rôle d'administrateur à votre numéro ;
 - programmer une sauvegarde chaque nuit.
 
-**3. Sur un ordinateur, ouvrez `https://votre-domaine/console`** et connectez-vous avec le numéro administrateur : le code arrive par e-mail (sans Brevo, l'installation vous indique la commande qui l'affiche). La console vous fait activer la **double vérification** : installez Google Authenticator (ou Microsoft Authenticator, 2FAS…) sur votre téléphone et scannez le code affiché.
+**3. Sur un ordinateur, ouvrez `https://votre-domaine/console`** et connectez-vous avec l'adresse e-mail de l'administrateur : le code y arrive (sans Brevo, l'installation vous indique la commande qui l'affiche). La console vous fait activer la **double vérification** : installez Google Authenticator (ou Microsoft Authenticator, 2FAS…) sur votre téléphone et scannez le code affiché.
 
 ## Réglages à faire dans la console
 
@@ -75,8 +75,9 @@ L'icône KÓNÉCT apparaît avec les autres applications. Sur Android, vous pouv
 - **Voir ce qui se passe** : `cd /opt/konect/deploy && sudo docker compose logs -f api`.
 - **Application Android** : `sudo bash deploy/application-android.sh` la reconstruit (nécessaire seulement si le domaine change). Les mises à jour du site y arrivent toutes seules.
 - **Secours** (console inaccessible) :
-  - `sudo bash deploy/administrateur.sh ajouter 01XXXXXXXX admin` donne le rôle d'administrateur à un numéro ;
-  - `sudo bash deploy/administrateur.sh reinitialiser 01XXXXXXXX` efface la double vérification de quelqu'un qui a perdu son téléphone.
+  - `sudo bash deploy/administrateur.sh ajouter adresse@e-mail admin` donne le rôle d'administrateur à un compte (créé s'il n'existe pas) ;
+  - `sudo bash deploy/administrateur.sh email ancienne@adresse nouvelle@adresse` change l'adresse de connexion d'un compte ;
+  - `sudo bash deploy/administrateur.sh reinitialiser adresse@e-mail` efface la double vérification de quelqu'un qui a perdu son téléphone.
 - **Restaurer une sauvegarde de la base** (depuis `/opt/konect/deploy`) :
   `sudo docker compose exec -T db pg_restore -U konect -d konect --clean --if-exists < sauvegardes/base-AAAA-MM-JJ-HHMM.dump`
 

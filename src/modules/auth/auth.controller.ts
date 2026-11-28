@@ -12,16 +12,16 @@ export class AuthController {
 
   @Post('otp/request')
   @HttpCode(202)
-  @ApiOperation({ summary: 'Envoyer un code de connexion par e-mail (adresse demandée à la première connexion)' })
+  @ApiOperation({ summary: 'Envoyer un code de connexion à une adresse e-mail (inscription au premier code validé)' })
   request(@Body() dto: RequestOtpDto, @ClientIp() ip: string | null) {
-    return this.auth.requestOtp(dto.phone, dto.email, ip);
+    return this.auth.requestOtp(dto.email, ip);
   }
 
   @Post('otp/verify')
   @HttpCode(200)
   @ApiOperation({ summary: 'Vérifier le code et ouvrir une session ; crée le compte au premier passage' })
   verify(@Body() dto: VerifyOtpDto, @UserAgent() ua: string | null) {
-    return this.auth.verifyOtp(dto.phone, dto.code, ua, dto.acceptTerms === true);
+    return this.auth.verifyOtp(dto.email, dto.code, ua, dto.acceptTerms === true);
   }
 
   @Post('refresh')

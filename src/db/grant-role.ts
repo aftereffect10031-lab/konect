@@ -1,7 +1,7 @@
 /**
- * Donne un rôle d'administration à un numéro de téléphone, en dehors de l'API.
- * Sert à créer le premier compte administrateur : npm run admin:grant -- 01XXXXXXXX admin adresse@exemple.bj
- * L'adresse e-mail (où arrivent les codes de connexion) est obligatoire si le compte n'en a pas encore.
+ * Donne un rôle d'équipe à un compte, en dehors de l'API (premier administrateur, secours).
+ * Usage : npm run admin:grant -- adresse@exemple.bj admin [0197123456]
+ * Le compte est créé s'il n'existe pas : la personne se connecte ensuite avec cette adresse e-mail.
  */
 import { eq } from 'drizzle-orm';
 import { loadDotEnv } from '../config/dotenv';
@@ -15,12 +15,12 @@ const STAFF_ROLES = ['admin', 'finance', 'support', 'moderation'] as const;
 
 async function main() {
   loadDotEnv();
-  const [rawPhone, role = 'admin', rawEmail] = process.argv.slice(2);
-  const email = rawEmail ? normalizeEmail(rawEmail) : null;
-  if (rawEmail && !email) throw new Error('Adresse e-mail invalide.');
-  const phone = normalizeBeninPhone(rawPhone ?? '');
-  if (!phone) throw new Error('Numéro invalide. Exemple : npm run admin:grant -- 0197123456 admin');
+  const [rawEmail, role = 'admin', rawPhone] = process.argv.slice(2);
+  const email = normalizeEmail(rawEmail ?? '');
+  if (!email) throw new Error('Adresse e-mail invalide. Exemple : npm run admin:grant -- vous@exemple.bj admin');
   if (!(STAFF_ROLES as readonly string[]).includes(role)) throw new Error(`Rôle inconnu. Rôles possibles : ${STAFF_ROLES.join(', ')}`);
+  const phone = rawPhone ? normalizeBeninPhone(rawPhone) : null;
+  if (rawPhone && !phone) throw new Error('Numéro invalide : 10 chiffres commençant par 01.');
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL est obligatoire.');
 
@@ -28,20 +28,19 @@ async function main() {
   const db = drizzle(pool, { schema });
   try {
     await db.transaction(async (tx) => {
-      await tx.insert(schema.users).values({ phone, email }).onConflictDoNothing();
-      let [user] = await tx.select().from(schema.users).where(eq(schema.users.phone, phone));
-      if (!user.email && email) [user] = await tx.update(schema.users).set({ email }).where(eq(schema.users.id, user.id)).returning();
-      if (!user.email) throw new Error('Ce compte n’a pas encore d’adresse e-mail : ajoutez-la après le rôle. Exemple : 0197123456 admin vous@exemple.bj');
-      await tx.insert(schema.userRoles).values([{ userId: user.id, role: 'client' }, { userId: user.id, role }]).onConflictDoNothing();
-      await tx.insert(schema.auditLogs).values({
-        actorId: null,
-        action: 'role.granted',
-        targetType: 'user',
-        targetId: user.id,
-        reason: 'Attribution en ligne de commande',
-        metadata: { role, phone, email: user.email },
-      });
-      console.log(`Rôle « ${role} » donné à ${phone}, ${user.email} (utilisateur ${user.id}).`);
+      await tx.insert(schema.users).values({ email, phone }).onConflictDoNothing();
+      let [user] = await tx.select().from(schema.users).where(eq(schema.users.email, email));
+      if (!user) throw new Error('Ce numéro est déjà lié à un autre compte.');
+      if (!user.phone && phone) [user] = await tx.update(schema.users).set({ phone }).where(eq(schema.users.id, user.id)).returning();
+      await tx
+        .insert(schema.userRoles)
+        .values([
+          { userId: user.id, role: 'client' },
+          { userId: user.id, role },
+        ])
+        .onConflictDoNothing();
+      await tx.insert(schema.auditLogs).values({ actorId: null, action: 'role.granted', targetType: 'user', targetId: user.id, reason: 'Attribution en ligne de commande', metadata: { role, email } });
+      console.log(`Rôle « ${role} » donné à ${email} (utilisateur ${user.id}).`);
     });
   } finally {
     await pool.end();

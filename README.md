@@ -14,7 +14,7 @@ Aucun paiement n'est simulé : un portefeuille n'est crédité qu'après relectu
 
 La racine du serveur (`/`) mène à la **page d'accueil** qui explique KÓNÉCT (`web/accueil.html`) ; l'application est à `/app/`, la **console d'administration** à `/console`.
 
-Ouvrez `http://localhost:3000/app/` (ou l'adresse de votre serveur). À la première ouverture, l'application demande qui vous êtes : **client**, **vendeur** ou **livreur**. Vient ensuite l'inscription (numéro, adresse e-mail et code reçu par e-mail, nom) ; le vendeur enchaîne sur la création de sa boutique, le livreur sur son profil (véhicule, zones, Mobile Money).
+Ouvrez `http://localhost:3000/app/` (ou l'adresse de votre serveur). À la première ouverture, l'application demande qui vous êtes : **client**, **vendeur** ou **livreur**. Vient ensuite l'inscription (adresse e-mail et code reçu, puis nom et numéro de téléphone) ; le vendeur enchaîne sur la création de sa boutique, le livreur sur son profil (véhicule, zones, Mobile Money).
 
 Ce profil est enregistré sur le compte (`users.account_type`). Chaque compte ne voit que son espace, plus la page générale (la marketplace) :
 
@@ -57,12 +57,12 @@ npm run db:migrate               # crée les tables, les protections et le réf�
 npm run start:dev                # http://localhost:3000/v1, documentation sur http://localhost:3000/docs
 ```
 
-**Se connecter en développement.** On se connecte avec son numéro ; le code part par e-mail. Le fournisseur d'e-mail de développement n'envoie rien : le message s'affiche dans le journal du serveur et le code y est lisible. À la première connexion d'un numéro, l'adresse e-mail est demandée.
+**Se connecter en développement.** On se connecte avec une adresse e-mail ; le fournisseur d'e-mail de développement n'envoie rien : le message s'affiche dans le journal du serveur et le code y est lisible.
 
 **Créer le premier administrateur.** L'API ne permet pas de s'attribuer un rôle d'équipe : le premier se donne en ligne de commande, puis les suivants depuis la console.
 
 ```bash
-npm run admin:grant -- "01 97 12 34 56" admin     # rôles possibles : admin, finance, support, moderation
+npm run admin:grant -- vous@exemple.bj admin      # rôles possibles : admin, finance, support, moderation
 ```
 
 ## Tests
@@ -115,7 +115,7 @@ Toutes sont lues et vérifiées au démarrage ; le serveur refuse de démarrer s
 | `DISPATCH_INTERVAL_MS` | `10000` | Passage d'une course au livreur suivant quand le délai de réponse est écoulé ; `0` le coupe |
 | `DEPOSIT_SYNC_INTERVAL_MS` | `120000` | Relecture chez FedaPay des dépôts restés en attente (notification perdue) ; `0` la coupe |
 | `RETENTION_INTERVAL_MS` | `21600000` | Effacement des données arrivées au bout de leur durée de conservation (toutes les 6 h) ; `0` le coupe |
-| `FIRST_ADMIN_PHONE`, `FIRST_ADMIN_EMAIL` | — | Hébergeurs sans console (Render) : ce numéro, avec cette adresse, devient administrateur au premier démarrage (`dist/db/prepare.js`) ; tant qu'aucun service d'e-mail n'est réglé, son code de connexion est écrit dans le journal du serveur |
+| `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PHONE` | — | Hébergeurs sans console (Render) : cette adresse (avec ce numéro, facultatif) devient administrateur au premier démarrage (`dist/db/prepare.js`) ; tant qu'aucun service d'e-mail n'est réglé, son code de connexion est écrit dans le journal du serveur |
 | `RENDER_EXTERNAL_URL` | fourni par Render | Sert d'adresse publique tant que `PUBLIC_API_URL` est vide |
 | `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256` | — | Application Google Play (Trusted Web Activity) : publie `/.well-known/assetlinks.json`. Empreintes séparées par des virgules |
 | `STORAGE_DRIVER` | `local` | `local` (disque), `database` (dans PostgreSQL, pour Render) ou `s3` (stockage objet compatible S3) |
@@ -139,7 +139,7 @@ Les clés FedaPay, le service d'e-mail, le tarif de livraison, les délais et le
 | `npm run db:migrate` | Applique les migrations (développement) |
 | `npm run db:migrate:prod` | Applique les migrations depuis le code compilé |
 | `npm run db:generate` | Génère une migration après modification de `src/db/schema.ts` |
-| `npm run admin:grant -- <numéro> <rôle>` | Donne un rôle d'équipe hors API |
+| `npm run admin:grant -- <adresse e-mail> <rôle> [numéro]` | Donne un rôle d’équipe hors API (compte créé s’il n’existe pas) |
 
 ## Organisation du code
 
@@ -211,9 +211,9 @@ Monolithe modulaire NestJS 11, PostgreSQL, Drizzle ORM. Chaque module correspond
 
 Le `Dockerfile` et le `docker-compose.yml` sont fournis pour ces étapes ; leur configuration a été validée (`docker compose config`) mais ils n'ont pas pu être lancés dans l'environnement où ce code a été écrit (Docker Hub inaccessible). Le reste du parcours (compilation, migrations, démarrage en mode production, pages web, construction de l'application Android) a été exécuté sur un vrai PostgreSQL.
 
-## Connexion par e-mail (Brevo)
+## Inscription et connexion par e-mail (Brevo)
 
-Le **numéro de téléphone** reste l'identifiant du compte (Mobile Money, livraisons, équipes) ; le **code de connexion arrive par e-mail**. À la première connexion d'un numéro, l'adresse est demandée ; le code envoyé à cette adresse la vérifie, et elle devient celle du compte. Ensuite, le code part toujours à l'adresse du compte, quelle que soit l'adresse saisie : changer d'adresse passe par l'équipe (console, Comptes > « E-mail », avec un motif) ou par `deploy/administrateur.sh email`. Une adresse n'appartient qu'à un compte. Limites : par numéro, par adresse (10 codes par jour) et par réseau.
+L'**adresse e-mail** est l'identifiant du compte : on la saisit, un code à 6 chiffres y arrive, et le premier code validé crée le compte (inscription). Pas de mot de passe. Le profil se complète ensuite avec le nom, le **numéro de téléphone** (Mobile Money, livraisons, invitations d'équipe ; un numéro n'appartient qu'à un compte) et le profil client, vendeur ou livreur. Changer l'adresse d'un compte passe par l'équipe (console, Comptes > « E-mail », avec un motif) ou par `deploy/administrateur.sh email`. Limites : par adresse (fenêtre et jour) et par réseau.
 
 Les e-mails partent par l'API transactionnelle de Brevo (`POST https://api.brevo.com/v3/smtp/email`, clé dans l'en-tête `api-key`), en https : cela fonctionne aussi sur les hébergeurs qui ferment les ports SMTP. Le fournisseur se règle dans la console (`PUT /v1/admin/settings/email`, clé chiffrée, e-mail de test) ou par `BREVO_API_KEY` et `EMAIL_FROM`. En production sans fournisseur réel, les codes sont refusés (`EMAIL_NOT_CONFIGURED`), sauf celui du premier administrateur (`FIRST_ADMIN_EMAIL`), écrit dans le journal du serveur pour la mise en place.
 
@@ -244,7 +244,7 @@ Avant de recréer un versement, l'API le cherche chez FedaPay par sa référence
 **À faire avant d'ouvrir les versements :**
 - **Activation chez FedaPay.** D'après leur centre d'aide, la fonction n'est disponible que sur demande : écrivez au support FedaPay (support@fedapay.com) pour l'activer sur le compte marchand.
 - **Celtiis.** La documentation FedaPay cite MTN et Moov Bénin pour les versements, pas Celtiis : un versement Celtiis se paie à la main.
-- **Destinataire.** FedaPay demande un nom, un téléphone et un e-mail. Les comptes KÓNÉCT n'ont pas d'e-mail : l'API en forme un sur le domaine de `PUBLIC_API_URL` (`versement-xxxxxxxx@votre-domaine`).
+- **Destinataire.** FedaPay demande un nom, un téléphone et un e-mail. L'API transmet une adresse technique sur le domaine de `PUBLIC_API_URL` (`versement-xxxxxxxx@votre-domaine`), pas l'adresse de connexion du compte, qui reste entre KÓNÉCT et son titulaire.
 - **Frais.** Les frais de versement FedaPay ne sont pas encore comptabilisés.
 
 Pendant le délai de réclamation (72 h par défaut), et tant qu'une réclamation est ouverte, l'argent de la commande reste **retenu** sur le solde de la boutique : il ne peut pas être versé.
@@ -379,7 +379,7 @@ Liste générée depuis la description OpenAPI (191 opérations documentées).
 
 | Méthode | Route | Rôle |
 |---|---|---|
-| POST | `/v1/auth/otp/request` | Envoyer un code de connexion par e-mail (adresse demandée à la première connexion) |
+| POST | `/v1/auth/otp/request` | Envoyer un code de connexion à une adresse e-mail (inscription au premier code validé) |
 | POST | `/v1/auth/otp/verify` | Vérifier le code et ouvrir une session ; crée le compte au premier passage |
 | POST | `/v1/auth/refresh` | Renouveler la session ; chaque jeton de renouvellement ne sert qu’une fois |
 | POST | `/v1/auth/logout` | Fermer la session |
@@ -576,7 +576,7 @@ Liste générée depuis la description OpenAPI (191 opérations documentées).
 | GET | `/v1/admin/users/{id}` | Fiche d’un compte |
 | POST | `/v1/admin/users/{id}/suspend` | Suspendre un compte : sessions fermées immédiatement |
 | POST | `/v1/admin/users/{id}/reactivate` | Réactiver un compte |
-| POST | `/v1/admin/users/{id}/email` | Changer l’adresse e-mail où arrivent les codes de connexion d’un compte |
+| POST | `/v1/admin/users/{id}/email` | Changer l’adresse e-mail de connexion d’un compte |
 | POST | `/v1/admin/users/{id}/roles` | Donner ou retirer un rôle d’équipe (admin, finance, support, moderation) |
 | GET | `/v1/admin/shops` | Rechercher des boutiques |
 | POST | `/v1/admin/shops/{id}/suspend` | Suspendre une boutique : retirée de la marketplace |

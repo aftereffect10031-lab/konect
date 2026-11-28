@@ -7,7 +7,8 @@ import { LegalService } from '../legal/legal.module';
 import { LedgerService } from '../wallet/ledger.service';
 import { Errors } from '../../common/errors';
 import { checkedLocation } from '../../common/location.dto';
-import { formatBeninPhone } from '../../common/phone';
+import { formatBeninPhone, normalizeBeninPhone } from '../../common/phone';
+import { activateInvites } from '../auth/auth.service';
 import { decodeCursor, encodeCursor, pageLimit } from '../../common/util';
 import { CreateAddressDto, UpdateAddressDto, UpdateMeDto } from './account.dto';
 
@@ -46,7 +47,7 @@ export class AccountService {
       email: user.email,
       fullName: user.fullName,
       accountType: user.accountType,
-      profileComplete: Boolean(user.fullName),
+      profileComplete: Boolean(user.fullName && user.phone),
       status: user.status,
       suspendedReason: user.status === 'suspended' ? user.suspendedReason : null,
       roles,
@@ -107,7 +108,7 @@ export class AccountService {
       const now = new Date();
       await tx
         .update(users)
-        .set({ phone: `supprime:${userId}`, email: null, fullName: null, billingName: null, billingIfu: null, deletedAt: now, status: 'suspended', suspendedReason: 'Compte supprimé à la demande de la personne', suspendedAt: now, updatedAt: now })
+        .set({ phone: null, email: null, fullName: null, billingName: null, billingIfu: null, deletedAt: now, status: 'suspended', suspendedReason: 'Compte supprimé à la demande de la personne', suspendedAt: now, updatedAt: now })
         .where(eq(users.id, userId));
       await tx.update(refreshTokens).set({ revokedAt: now }).where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
       await tx.delete(addresses).where(eq(addresses.userId, userId));
@@ -126,11 +127,17 @@ export class AccountService {
   }
 
   async updateMe(userId: string, dto: UpdateMeDto) {
-    if (dto.fullName === undefined && dto.accountType === undefined && dto.billingName === undefined && dto.billingIfu === undefined) {
+    if (dto.fullName === undefined && dto.phone === undefined && dto.accountType === undefined && dto.billingName === undefined && dto.billingIfu === undefined) {
       throw Errors.badRequest('NOTHING_TO_UPDATE', 'Indiquez votre nom ou votre profil.');
     }
+    const phone = dto.phone !== undefined ? normalizeBeninPhone(dto.phone) : undefined;
+    if (phone === null) throw Errors.badRequest('PHONE_INVALID', 'Numéro invalide : 10 chiffres commençant par 01.');
     await this.db.transaction(async (tx) => {
-      const [user] = await tx.select({ accountType: users.accountType }).from(users).where(eq(users.id, userId)).for('update');
+      const [user] = await tx.select({ accountType: users.accountType, phone: users.phone }).from(users).where(eq(users.id, userId)).for('update');
+      if (phone && phone !== user.phone) {
+        const [other] = await tx.select({ id: users.id }).from(users).where(and(eq(users.phone, phone), ne(users.id, userId)));
+        if (other) throw Errors.conflict('PHONE_TAKEN', 'Ce numéro est déjà utilisé par un autre compte.');
+      }
       if (dto.accountType && dto.accountType !== user.accountType) {
         // Le profil ne change plus une fois utilisé : boutique, profil livreur, commande ou dépôt.
         const [[shop], [driver], [order], [deposit]] = await Promise.all([
@@ -147,12 +154,18 @@ export class AccountService {
         .update(users)
         .set({
           ...(dto.fullName !== undefined && { fullName: dto.fullName.trim() }),
+          ...(phone && { phone }),
           ...(dto.accountType && { accountType: dto.accountType }),
           ...(dto.billingName !== undefined && { billingName: dto.billingName.trim() || null }),
           ...(dto.billingIfu !== undefined && { billingIfu: dto.billingIfu || null }),
           updatedAt: new Date(),
         })
         .where(eq(users.id, userId));
+      if (phone && phone !== user.phone) {
+        await this.audit.log({ actorId: userId, action: 'user.phone_set', targetType: 'user', targetId: userId, ip: null, metadata: { from: user.phone, to: phone } }, tx);
+        // Les invitations d'équipe envoyées à ce numéro deviennent actives.
+        await activateInvites(tx, userId, phone);
+      }
     });
     return this.me(userId);
   }

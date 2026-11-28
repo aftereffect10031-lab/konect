@@ -16,6 +16,9 @@ export function normalizeBeninPhone(input: string): string | null {
 }
 
 /** « +2290197123456 » devient « +229 01 97 12 34 56 ». */
-export function formatBeninPhone(e164: string): string {
+export function formatBeninPhone(e164: string): string;
+export function formatBeninPhone(e164: string | null | undefined): string | null;
+export function formatBeninPhone(e164: string | null | undefined): string | null {
+  if (!e164) return null;
   return e164.replace(/^\+229(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/, '+229 $1 $2 $3 $4 $5');
 }
