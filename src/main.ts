@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { createApp } from './app';
 import { loadDotEnv } from './config/dotenv';
 import { loadEnv } from './config/env';
-import { prepareDatabase } from './db/prepare';
+import { describeError, prepareDatabase } from './db/prepare';
 
 async function bootstrap() {
   loadDotEnv();
@@ -14,6 +14,6 @@ async function bootstrap() {
 }
 
 bootstrap().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(describeError(err));
   process.exit(1);
 });
