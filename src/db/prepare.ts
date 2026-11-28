@@ -2,7 +2,7 @@
  * Préparation de la base avant le démarrage du serveur, sur les hébergeurs sans console (Render…) :
  * applique les migrations, puis, si FIRST_ADMIN_EMAIL est renseigné et qu'aucun administrateur n'existe encore,
  * crée ce compte (adresse e-mail, et numéro si FIRST_ADMIN_PHONE est donné) avec le rôle d'administrateur.
- * Lancement : node dist/db/prepare.js && node dist/main.js
+ * Le serveur le fait lui-même à chaque démarrage ; `node dist/db/prepare.js` le fait sans démarrer le serveur.
  */
 import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -58,6 +58,14 @@ export async function ensureFirstAdmin(databaseUrl: string, rawEmail: string | u
   }
 }
 
+/** Migrations, puis premier administrateur. Lancé par le serveur à chaque démarrage, et par `node dist/db/prepare.js`. */
+export async function prepareDatabase(databaseUrl: string, firstAdminEmail?: string, firstAdminPhone?: string): Promise<void> {
+  await runMigrations(databaseUrl);
+  console.log('Migrations appliquées.');
+  const r = await ensureFirstAdmin(databaseUrl, firstAdminEmail, firstAdminPhone);
+  if (r === 'granted') console.log(`Premier administrateur : ${firstAdminEmail}.`);
+}
+
 if (require.main === module) {
   loadDotEnv();
   const url = process.env.DATABASE_URL;
@@ -65,14 +73,8 @@ if (require.main === module) {
     console.error('DATABASE_URL est obligatoire : reliez la base de données au service.');
     process.exit(1);
   }
-  runMigrations(url)
-    .then(async () => {
-      console.log('Migrations appliquées.');
-      const r = await ensureFirstAdmin(url, process.env.FIRST_ADMIN_EMAIL, process.env.FIRST_ADMIN_PHONE);
-      if (r === 'granted') console.log(`Premier administrateur : ${process.env.FIRST_ADMIN_EMAIL}.`);
-    })
-    .catch((err) => {
-      console.error(err instanceof Error ? err.message : err);
-      process.exit(1);
-    });
+  prepareDatabase(url, process.env.FIRST_ADMIN_EMAIL, process.env.FIRST_ADMIN_PHONE).catch((err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  });
 }

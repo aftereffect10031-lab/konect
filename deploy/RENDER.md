@@ -76,6 +76,8 @@ Sur Render, le script `application-android.sh` ne peut pas tourner. Deux possibi
 | « Pas de connexion au serveur » | Vous n'êtes pas sur l'adresse du service web Render, ou il démarre (attendez une minute). Ouvrez `https://….onrender.com/v1/health`. |
 | « Cette page n'est pas servie par le serveur KÓNÉCT » | Vous êtes sur un site statique (Static Site, GitHub Pages). Utilisez l'adresse du service web `konect`. |
 | `/v1/health` ne répond pas | Regardez **Logs** : une ligne « Configuration invalide » dit quel réglage manque. |
+| « Erreur interne. Réessayez plus tard. » | Regardez **Logs**. Une ligne « Le dossier drizzle/ est ancien » ou « Fichiers manquants dans drizzle/ » : renvoyez le dossier `drizzle/` complet (avec `drizzle/meta/`) sur GitHub. Sinon, copiez les lignes rouges (ERROR) et transmettez-les. |
+| « Le déploiement a échoué » après un envoi sur GitHub | **Logs** du déploiement : le serveur dit ce qui manque (un réglage, ou des fichiers de `drizzle/`). Tant que c'est le cas, Render garde la version précédente en ligne. |
 | « L'envoi des e-mails n'est pas encore configuré » | Brevo n'est pas renseigné : seul le premier administrateur peut se connecter (code dans Logs). |
 | Le code n'arrive pas | Regardez les courriers indésirables ; dans Brevo, vérifiez l'adresse d'expédition et **Transactional > Logs**. La console peut envoyer un e-mail de test (Réglages > E-mails). |
 | Quelqu'un n'a plus accès à son e-mail | Console > Comptes > « E-mail » : changez l'adresse de son compte après avoir vérifié son identité. |

@@ -74,9 +74,9 @@ export const envSchema = z
     UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
 
     MARKETPLACE_REQUIRES_VERIFICATION: bool('true'),
-    /** Premier administrateur (hébergeurs sans console, comme Render) : son numéro ; voir aussi FIRST_ADMIN_EMAIL. */
+    /** Numéro du premier administrateur (facultatif) ; voir FIRST_ADMIN_EMAIL. */
     FIRST_ADMIN_PHONE: optionalString,
-    /** Adresse e-mail du premier administrateur : son code de connexion y est envoyé (ou écrit dans le journal tant que l'e-mail n'est pas réglé). */
+    /** Adresse e-mail du premier administrateur, nommé au démarrage s'il n'y en a encore aucun : son code y est envoyé (ou écrit dans le journal tant que l'e-mail n'est pas réglé). */
     FIRST_ADMIN_EMAIL: optionalString,
     THROTTLE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
   })

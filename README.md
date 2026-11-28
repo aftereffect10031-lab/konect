@@ -68,7 +68,7 @@ npm run admin:grant -- vous@exemple.bj admin      # rôles possibles : admin, fi
 ## Tests
 
 ```bash
-npm test             # tout : 66 tests unitaires et 213 tests de bout en bout
+npm test             # tout : 68 tests unitaires et 213 tests de bout en bout
 npm run test:unit    # sans base de données
 npm run test:e2e     # sur un vrai PostgreSQL
 npm run typecheck
@@ -115,7 +115,7 @@ Toutes sont lues et vérifiées au démarrage ; le serveur refuse de démarrer s
 | `DISPATCH_INTERVAL_MS` | `10000` | Passage d'une course au livreur suivant quand le délai de réponse est écoulé ; `0` le coupe |
 | `DEPOSIT_SYNC_INTERVAL_MS` | `120000` | Relecture chez FedaPay des dépôts restés en attente (notification perdue) ; `0` la coupe |
 | `RETENTION_INTERVAL_MS` | `21600000` | Effacement des données arrivées au bout de leur durée de conservation (toutes les 6 h) ; `0` le coupe |
-| `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PHONE` | — | Hébergeurs sans console (Render) : cette adresse (avec ce numéro, facultatif) devient administrateur au premier démarrage (`dist/db/prepare.js`) ; tant qu'aucun service d'e-mail n'est réglé, son code de connexion est écrit dans le journal du serveur |
+| `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PHONE` | — | Hébergeurs sans console (Render) : cette adresse (avec ce numéro, facultatif) devient administrateur au démarrage s'il n'y en a encore aucun ; tant qu'aucun service d'e-mail n'est réglé, son code de connexion est écrit dans le journal du serveur |
 | `RENDER_EXTERNAL_URL` | fourni par Render | Sert d'adresse publique tant que `PUBLIC_API_URL` est vide |
 | `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256` | — | Application Google Play (Trusted Web Activity) : publie `/.well-known/assetlinks.json`. Empreintes séparées par des virgules |
 | `STORAGE_DRIVER` | `local` | `local` (disque), `database` (dans PostgreSQL, pour Render) ou `s3` (stockage objet compatible S3) |
@@ -349,7 +349,7 @@ L'application (`/app/`) ne s'ouvre que sur téléphone ou tablette, y compris da
 
 ## Hébergement sur Render
 
-`render.yaml` crée d'un coup sur Render le service web (image Docker) et la base PostgreSQL, avec des secrets générés par Render. Au démarrage, `node dist/db/prepare.js` applique les migrations et nomme le premier administrateur (`FIRST_ADMIN_PHONE`). Les fichiers (photos, pièces) sont gardés dans la base (`STORAGE_DRIVER=database`, table `file_blobs`), car le disque d'un service Render s'efface à chaque redémarrage. Si `EMAIL_PROVIDER` n'est pas donné, Brevo est choisi dès que sa clé est présente. Guide pas à pas : `deploy/RENDER.md`.
+`render.yaml` crée d'un coup sur Render le service web (image Docker) et la base PostgreSQL, avec des secrets générés par Render. À chaque démarrage, le serveur applique lui-même les migrations et nomme le premier administrateur (`FIRST_ADMIN_EMAIL`), quelle que soit la commande de lancement. S'il manque des fichiers dans `drizzle/` (envoi partiel sur GitHub), il refuse de démarrer et dit lesquels. Les fichiers (photos, pièces) sont gardés dans la base (`STORAGE_DRIVER=database`, table `file_blobs`), car le disque d'un service Render s'efface à chaque redémarrage. Si `EMAIL_PROVIDER` n'est pas donné, Brevo est choisi dès que sa clé est présente. Guide pas à pas : `deploy/RENDER.md`.
 
 ## Application Android
 

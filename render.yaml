@@ -19,8 +19,7 @@ services:
     region: frankfurt
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    # Migrations de la base et premier administrateur, puis démarrage.
-    dockerCommand: sh -c "node dist/db/prepare.js && node dist/main.js"
+    # Au démarrage, le serveur met lui-même la base à jour et nomme le premier administrateur (FIRST_ADMIN_EMAIL).
     healthCheckPath: /v1/health
     envVars:
       - key: NODE_ENV
