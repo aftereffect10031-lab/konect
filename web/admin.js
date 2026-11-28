@@ -29,7 +29,7 @@
     root.innerHTML = K.layout({
       title: 'Réglages', wide: true,
       body: `<div class="bento" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start">
-        <form class="card" id="mail"><h3>E-mails (Brevo)</h3><p class="muted small">${mail?.sendsRealEmail ? `En service depuis ${esc(mail.from ?? '?')}` : 'Aucun e-mail réel : seul le premier administrateur peut se connecter'}.</p>
+        <form class="card" id="mail"><h3>E-mails (Brevo)</h3><p class="muted small">${mail?.sendsRealEmail ? `En service${mail.smtp ? ` (SMTP ${esc(mail.smtp.host)})` : ''} depuis ${esc(mail.from ?? '?')}` : 'Aucun e-mail réel : seul le premier administrateur peut se connecter'}.</p>
           <label class="f">Clé d’API Brevo</label><input class="i" name="brevoApiKey" type="password" placeholder="${esc(mail?.brevo?.apiKey ?? 'xkeysib-…')}" autocomplete="off">
           <label class="f">Adresse d’expédition</label><input class="i" name="from" type="email" value="${esc(mail?.from)}" placeholder="connexion@votre-domaine">
           <label class="f">Nom d’expéditeur</label><input class="i" name="fromName" value="${esc(mail?.fromName ?? 'KÓNÉCT')}">

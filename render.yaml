@@ -56,4 +56,13 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      # Ou un serveur SMTP à la place de Brevo (Mailtrap : live.smtp.mailtrap.io, port 2525, identifiant api) : voir deploy/RENDER.md.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "2525"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
       # Avec votre propre domaine, ajoutez ensuite PUBLIC_API_URL=https://votre-domaine (sinon l'adresse onrender.com sert).
